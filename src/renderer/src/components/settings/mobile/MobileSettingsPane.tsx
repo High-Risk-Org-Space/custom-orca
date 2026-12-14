@@ -11,8 +11,8 @@ import { useAppStore } from '@/store/index'
 import { MobileRelayBetaNotice } from '../../mobile/pairing/MobileRelayBetaNotice'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
-const ORCA_IOS_APP_STORE_URL = 'https://github.com/oxwhcul/custom-orca/releases'
-const ORCA_ANDROID_APK_URL = 'https://github.com/oxwhcul/custom-orca/releases'
+const ORCA_IOS_APP_STORE_URL = 'https://github.com/High-Risk-Org-Space/custom-orca/releases'
+const ORCA_ANDROID_APK_URL = 'https://github.com/High-Risk-Org-Space/custom-orca/releases'
 
 export function MobileSettingsPane(): React.JSX.Element {
   const t = useTranslate()

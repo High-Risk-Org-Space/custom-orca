@@ -9,15 +9,15 @@
     "expo-two-way-audio",
     "react-native"
   ],
-  "homepage": "https://github.com/oxwhcul/custom-orca/tree/main/mobile/packages/expo-two-way-audio",
+  "homepage": "https://github.com/High-Risk-Org-Space/custom-orca/tree/main/mobile/packages/expo-two-way-audio",
   "bugs": {
-    "url": "https://github.com/oxwhcul/custom-orca/issues"
+    "url": "https://github.com/High-Risk-Org-Space/custom-orca/issues"
   },
   "license": "MIT",
   "author": "Orca contributors",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/oxwhcul/custom-orca.git",
+    "url": "git+https://github.com/High-Risk-Org-Space/custom-orca.git",
     "directory": "mobile/packages/expo-two-way-audio"
   },
   "main": "src/index.ts",

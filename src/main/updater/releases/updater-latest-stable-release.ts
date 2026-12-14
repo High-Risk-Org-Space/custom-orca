@@ -9,7 +9,7 @@ import {
 import { raceWithAbort } from './updater-release-delay'
 import { isHeldForDaemonProtocol } from './updater-daemon-protocol-hold'
 
-const LATEST_RELEASE_URL = 'https://github.com/oxwhcul/custom-orca/releases/latest'
+const LATEST_RELEASE_URL = 'https://github.com/High-Risk-Org-Space/custom-orca/releases/latest'
 let inFlightLatestReleaseTag: Promise<string | null> | null = null
 
 async function resolveLatestStableTagName(signal?: AbortSignal): Promise<string | null> {

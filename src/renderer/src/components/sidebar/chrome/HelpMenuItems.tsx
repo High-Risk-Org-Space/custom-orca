@@ -9,7 +9,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { openHelpLink } from './help-link-open'
 import type { HelpMenuDividers, SetupMilestones } from './help-menu-controller'
 
-const GITHUB_URL = 'https://github.com/oxwhcul/custom-orca'
+const GITHUB_URL = 'https://github.com/High-Risk-Org-Space/custom-orca'
 
 function ExternalMenuItem({
   label,

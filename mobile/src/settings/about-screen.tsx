@@ -51,10 +51,10 @@ export default function AboutScreen({
       <SettingsSection first separatorInset={LIST_LEADING_INSET}>
         <ListRow
           key="source"
-          title="oxwhcul/custom-orca"
+          title="High-Risk-Org-Space/custom-orca"
           leading={<GithubIcon size={18} />}
           accessibilityLabel={t('settings.aboutScreen.sourceCode', 'Orca source code')}
-          onPress={() => openLink('https://github.com/oxwhcul/custom-orca')}
+          onPress={() => openLink('https://github.com/High-Risk-Org-Space/custom-orca')}
         />
       </SettingsSection>
 

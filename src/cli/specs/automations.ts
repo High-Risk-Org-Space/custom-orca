@@ -125,7 +125,7 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
     ],
     examples: [
       'orca automations watch-pr oxwhcul/custom-orca#482 --bot ranger --prompt "Fix what fails, then say when it is ready to merge"',
-      'orca automations watch-pr https://github.com/oxwhcul/custom-orca/pull/482 --bot ranger --for 45m'
+      'orca automations watch-pr https://github.com/High-Risk-Org-Space/custom-orca/pull/482 --bot ranger --for 45m'
     ]
   },
   {

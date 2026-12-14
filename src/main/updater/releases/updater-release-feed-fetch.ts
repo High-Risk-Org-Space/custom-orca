@@ -4,7 +4,7 @@ import { compareVersions, isValidVersion } from './updater-fallback'
 import { raceWithAbort, type DatedReleaseTag } from './updater-release-delay'
 import { FETCH_TIMEOUT_MS } from './updater-release-readiness'
 
-const ATOM_FEED_URL = 'https://github.com/oxwhcul/custom-orca/releases.atom'
+const ATOM_FEED_URL = 'https://github.com/High-Risk-Org-Space/custom-orca/releases.atom'
 // Atom includes stable and prerelease tags without channel filtering.
 const ENTRY_RE = /<entry>([\s\S]*?)<\/entry>/g
 const TAG_HREF_RE = /href="https:\/\/github\.com\/oxwhcul\/custom-orca\/releases\/tag\/([^"]+)"/

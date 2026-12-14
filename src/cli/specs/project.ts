@@ -23,7 +23,7 @@ export const PROJECT_COMMAND_SPECS: CommandSpec[] = [
     ],
     examples: [
       'orca project setups',
-      'orca project setups --project github:oxwhcul/custom-orca',
+      'orca project setups --project github:High-Risk-Org-Space/custom-orca',
       'orca project setups --host local',
       'orca project setups --host runtime:03ef704c-b180-4b10-998d-e28fbd5de9a3'
     ]
@@ -41,8 +41,8 @@ export const PROJECT_COMMAND_SPECS: CommandSpec[] = [
       "--project takes a project id or an existing project's name. A remote-backed Git folder's project id usually comes from its remote: github:owner/repo, github:<host>/owner/repo for GitHub Enterprise, or git:<host>/<path> for other remotes."
     ],
     examples: [
-      'orca project setup-existing-folder --project github:oxwhcul/custom-orca --host local --path ~/orca',
-      'orca project setup-existing-folder --project github:oxwhcul/custom-orca --host runtime:03ef704c-b180-4b10-998d-e28fbd5de9a3 --path /home/me/orca --kind git --json'
+      'orca project setup-existing-folder --project github:High-Risk-Org-Space/custom-orca --host local --path ~/orca',
+      'orca project setup-existing-folder --project github:High-Risk-Org-Space/custom-orca --host runtime:03ef704c-b180-4b10-998d-e28fbd5de9a3 --path /home/me/orca --kind git --json'
     ]
   },
   {
@@ -66,8 +66,8 @@ export const PROJECT_COMMAND_SPECS: CommandSpec[] = [
       'SSH targets are cloned through the desktop UI because the desktop client owns SSH connections.'
     ],
     examples: [
-      'orca project setup-clone --project github:oxwhcul/custom-orca --host local --url https://github.com/oxwhcul/custom-orca.git --destination ~/src',
-      'orca project setup-clone --project github:oxwhcul/custom-orca --host runtime:03ef704c-b180-4b10-998d-e28fbd5de9a3 --url https://github.com/oxwhcul/custom-orca.git --destination /srv --json'
+      'orca project setup-clone --project github:High-Risk-Org-Space/custom-orca --host local --url https://github.com/High-Risk-Org-Space/custom-orca.git --destination ~/src',
+      'orca project setup-clone --project github:High-Risk-Org-Space/custom-orca --host runtime:03ef704c-b180-4b10-998d-e28fbd5de9a3 --url https://github.com/High-Risk-Org-Space/custom-orca.git --destination /srv --json'
     ]
   },
   {
@@ -94,7 +94,7 @@ export const PROJECT_COMMAND_SPECS: CommandSpec[] = [
       'Use setup-existing-folder when Orca should import and manage an actual checkout path now.'
     ],
     examples: [
-      'orca project setup-create --project github:oxwhcul/custom-orca --host runtime:03ef704c-b180-4b10-998d-e28fbd5de9a3 --state setting-up --method provisioned --json'
+      'orca project setup-create --project github:High-Risk-Org-Space/custom-orca --host runtime:03ef704c-b180-4b10-998d-e28fbd5de9a3 --state setting-up --method provisioned --json'
     ]
   },
   {

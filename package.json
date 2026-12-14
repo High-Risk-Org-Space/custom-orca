@@ -2,11 +2,11 @@
   "name": "orca",
   "version": "1.4.214",
   "description": "Next-gen IDE for parallel agentic development",
-  "homepage": "https://github.com/oxwhcul/custom-orca",
+  "homepage": "https://github.com/High-Risk-Org-Space/custom-orca",
   "author": "oxwhcul",
   "repository": {
     "type": "git",
-    "url": "https://github.com/oxwhcul/custom-orca.git"
+    "url": "https://github.com/High-Risk-Org-Space/custom-orca.git"
   },
   "bin": {
     "orca": "./out/cli/index.js",
