@@ -7,7 +7,8 @@ import { FETCH_TIMEOUT_MS } from './updater-release-readiness'
 const ATOM_FEED_URL = 'https://github.com/High-Risk-Org-Space/custom-orca/releases.atom'
 // Atom includes stable and prerelease tags without channel filtering.
 const ENTRY_RE = /<entry>([\s\S]*?)<\/entry>/g
-const TAG_HREF_RE = /href="https:\/\/github\.com\/oxwhcul\/custom-orca\/releases\/tag\/([^"]+)"/
+const TAG_HREF_RE =
+  /href="https:\/\/github\.com\/High-Risk-Org-Space\/custom-orca\/releases\/tag\/([^"]+)"/
 const ENTRY_UPDATED_RE = /<updated>([^<]+)<\/updated>/
 // Why: the feed is ~3 MB uncompressed and GitHub can take seconds to render it, so a total 5 s
 // deadline failed slow links mid-body (#55015). Only a body stall fails fast; retries and the

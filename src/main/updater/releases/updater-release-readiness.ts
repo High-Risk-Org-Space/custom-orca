@@ -144,7 +144,9 @@ async function getReleaseAssetReadiness(
     forceManualRedirect ||
     (process.platform === 'win32' &&
       (isRelativeAsset ||
-        /^https:\/\/github\.com\/oxwhcul\/custom-orca\/releases\/download\//i.test(assetName)))
+        /^https:\/\/github\.com\/High-Risk-Org-Space\/custom-orca\/releases\/download\//i.test(
+          assetName
+        )))
   const assetUrl = isRelativeAsset
     ? getReleaseAssetUrl(tag, assetName.split('/').findLast(Boolean) ?? assetName)
     : assetName
