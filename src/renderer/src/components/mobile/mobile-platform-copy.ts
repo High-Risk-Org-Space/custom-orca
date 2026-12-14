@@ -4,7 +4,8 @@ import type { Translate } from '@/i18n/use-translate'
 
 export type InstallCopy = { ctaLabel: string; url: string }
 
-export const ANDROID_INSTALL_GUIDE_URL = 'https://github.com/High-Risk-Org-Space/custom-orca/releases'
+export const ANDROID_INSTALL_GUIDE_URL =
+  'https://github.com/High-Risk-Org-Space/custom-orca/releases'
 
 export function getInstallCopy(platform: Platform, t: Translate = translate): InstallCopy {
   return platform === 'ios'
