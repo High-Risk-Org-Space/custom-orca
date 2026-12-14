@@ -12,9 +12,9 @@ import type { MobileWebBundleCompatVerdict } from '../../transport/web-bundle/mo
 import type { PageRouteRefusalVerdict } from '../../mobile-web-shell/routing/page-route-policy'
 import { HostUpdateNotice } from '../../host-update-notice/HostUpdateNotice'
 
-const RELEASES_URL = 'https://github.com/oxwhcul/custom-orca/releases'
-const IOS_APP_STORE_URL = 'https://github.com/oxwhcul/custom-orca/releases'
-const GOOGLE_PLAY_URL = 'https://github.com/oxwhcul/custom-orca/releases'
+const RELEASES_URL = 'https://github.com/High-Risk-Org-Space/custom-orca/releases'
+const IOS_APP_STORE_URL = 'https://github.com/High-Risk-Org-Space/custom-orca/releases'
+const GOOGLE_PLAY_URL = 'https://github.com/High-Risk-Org-Space/custom-orca/releases'
 
 // Protocol/bundle/page-route walls are terminal: no native workspace fallback; update the relevant app or bundle.
 export type BlockedVerdict =

@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   pr-fast:
-    uses: oxwhcul/.github/.github/workflows/pr-fast.yml@main
+    uses: High-Risk-Org-Space/.github/.github/workflows/pr-fast.yml@main
     with:
       fetch_depth: 0
       timeout_minutes: 30

@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://github.com/oxwhcul/custom-orca"><img src="resources/build/icon.png" alt="Custom Orca" width="64" valign="middle" /></a> Custom Orca
+  <a href="https://github.com/High-Risk-Org-Space/custom-orca"><img src="resources/build/icon.png" alt="Custom Orca" width="64" valign="middle" /></a> Custom Orca
 </h1>
 
 <p align="center">

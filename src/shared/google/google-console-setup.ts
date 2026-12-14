@@ -14,8 +14,8 @@ export type GoogleConsoleStep = 'project' | 'apis' | 'branding' | 'links' | 'pub
 
 /** What a personal app's Branding page gets so Publish unlocks; Google doesn't check them before verification. */
 export const GOOGLE_PERSONAL_APP_LINKS = {
-  homePage: 'https://github.com/oxwhcul/custom-orca',
-  privacyPolicy: 'https://github.com/oxwhcul/custom-orca#readme',
+  homePage: 'https://github.com/High-Risk-Org-Space/custom-orca',
+  privacyPolicy: 'https://github.com/High-Risk-Org-Space/custom-orca#readme',
   authorizedDomain: 'github.com'
 } as const
 

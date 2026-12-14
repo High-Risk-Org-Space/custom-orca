@@ -204,7 +204,7 @@ export function TerminalWindowsAdministratorSection(): React.JSX.Element {
                   variant="link-muted"
                   size="inline"
                   onClick={(event) =>
-                    openAppHttpLink('https://github.com/oxwhcul/custom-orca#readme', {
+                    openAppHttpLink('https://github.com/High-Risk-Org-Space/custom-orca#readme', {
                       event
                     })
                   }

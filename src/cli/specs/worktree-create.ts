@@ -65,7 +65,7 @@ export const WORKTREE_CREATE_COMMAND_SPEC: CommandSpec = {
     'orca worktree create --name agent-task --agent codex --prompt "hi" --json',
     'orca worktree create --name design --no-parent --agent codex --model gpt-6-astra --effort high --prompt "Write the design doc" --json',
     'orca worktree create --repo id:<repoId> --name related-task --json',
-    'orca worktree create --project github:oxwhcul/custom-orca --host runtime:03ef704c-b180-4b10-998d-e28fbd5de9a3 --name benchmark --json',
+    'orca worktree create --project github:High-Risk-Org-Space/custom-orca --host runtime:03ef704c-b180-4b10-998d-e28fbd5de9a3 --name benchmark --json',
     'orca worktree create --repo id:<repoId> --name linear-task --linear-issue https://linear.app/stably/issue/STA-335/test-issue --json',
     'orca worktree create --repo id:<repoId> --name agent-task --agent codex --prompt "hi" --json',
     'orca worktree create --repo id:<repoId> --name folder-child --parent-worktree folder:<folderId> --json',

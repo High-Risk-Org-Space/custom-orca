@@ -6,7 +6,7 @@ vi.mock('electron', () => ({ net: { fetch: netFetchMock } }))
 import { fetchReleaseFeedTags } from './updater-release-feed-fetch'
 
 const ENTRY =
-  '<entry><updated>2026-12-01T10:00:00Z</updated><link href="https://github.com/oxwhcul/custom-orca/releases/tag/v1.4.300"/></entry>'
+  '<entry><updated>2026-12-01T10:00:00Z</updated><link href="https://github.com/High-Risk-Org-Space/custom-orca/releases/tag/v1.4.300"/></entry>'
 const encoder = new TextEncoder()
 
 const FEED = ['<feed>', ENTRY, '</feed>']
