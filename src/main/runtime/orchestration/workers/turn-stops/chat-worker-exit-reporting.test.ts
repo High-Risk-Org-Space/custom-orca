@@ -280,7 +280,12 @@ async function startWorker({
       internal: true
     })
     expect(await followUp.result).toMatchObject({ ok: true })
-    await eventually(() => expect(sessions.get(SESSION)?.child?.phase).toBe('ready'))
+    await eventually(() => {
+      expect(sessions.get(SESSION)?.child?.phase).toBe('ready')
+      expect(
+        current.host.collaboratorsForTests().conversationDelivery.loop.isRunning(SESSION)
+      ).toBe(false)
+    })
     const resumed = sessions.get(SESSION)?.child
     if (!resumed?.generation) {
       throw new Error('expected the resumed provider')
@@ -398,7 +403,9 @@ it('wakes on a proven exit when the journal detail read fails and leaves an expl
     { turnOutcome: 'interruption', dispatchId: worker.dispatch.id }
   ])
   await worker.resume()
-  await worker.lifetime.stopAgent(SESSION, { recorded: 'user-stop' })
+  await worker.current.host
+    .collaboratorsForTests()
+    .serialize(SESSION, () => worker.lifetime.stopAgent(SESSION, { recorded: 'user-stop' }))
   expect(worker.project()).toMatchObject({
     liveness: { verdict: 'exited' },
     attention: { requiresAction: false },
