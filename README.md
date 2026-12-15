@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/license-MIT-08C?style=flat" alt="License: MIT" />
+  <img src="https://img.shields.io/badge/license-MIT-08C?style=flat" alt="Upstream license: MIT" />
   <img src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-4493F8?style=flat-square" alt="Supported platforms: macOS, Windows, and Linux" />
 </p>
 
@@ -38,4 +38,4 @@ pnpm dev
 
 ## License
 
-Custom Orca is free and open source under the [MIT License](LICENSE), forked from upstream Orca.
+Forked from upstream Orca. Upstream code is under the [MIT License](LICENSE) (Copyright (c) 2026 Lovecast Inc.); modifications and additions in this fork are all rights reserved.
