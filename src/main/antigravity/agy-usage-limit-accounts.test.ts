@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AntigravityChatAuthConfig } from '../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import { UsageLimitAccountHolds } from '../native-chat/agent-session-wire/recovery/structured-agent-session-usage-limit-account-hold'
@@ -22,10 +22,13 @@ import {
 import { notifyAntigravityChatAuthChanged } from './antigravity-chat-route'
 import { antigravityHostAccountHome } from './antigravity-host-acp'
 
-afterEach(() => {
+function resetAgyTestState() {
   resetAgyDirectLoginRevisionForTesting()
   AGY_HOST_SELECTION.note({ selectedAccountId: null, accounts: [] })
-})
+}
+
+beforeEach(resetAgyTestState)
+afterEach(resetAgyTestState)
 
 const HOST_HOME = antigravityHostAccountHome('/home/fixture')
 const ENDED = 1_000_000
@@ -56,6 +59,7 @@ function makeHost(
 }
 
 it('releases a subscription quota hold on an existing host-home chat when switching to Gemini API key', async () => {
+  AGY_HOST_SELECTION.note({ selectedAccountId: 'acct-google-1', accounts: [] })
   let auth: AntigravityChatAuthConfig = { method: 'oauth-personal' }
   const holds = new UsageLimitAccountHolds()
   const host = makeHost(

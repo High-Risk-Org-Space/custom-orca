@@ -38,5 +38,7 @@ jobs:
         ORCA_MAIN_BLOCKING_RATCHET_RUNTIME=bun pnpm run check:ratchets
         echo "::endgroup::"
         echo "::group::Unit tests (changed)"
-        pnpm run test --changed="$BASE_SHA" --passWithNoTests --maxWorkers=2
+        # Skip forceRerunTriggers so lockfile/config edits do not trigger a full-suite run (Verify handles that);
+        # apply UNIT_EXCLUDE because this fork lacks the upstream release tags cross-version-wire needs.
+        ORCA_VITEST_NO_FORCE_RERUN=1 ORCA_APPLY_UNIT_EXCLUDE=1 pnpm run test --changed="$BASE_SHA" --passWithNoTests --maxWorkers=2
         echo "::endgroup::"
