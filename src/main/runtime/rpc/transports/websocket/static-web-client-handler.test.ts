@@ -9,9 +9,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  WEB_CLIENT_FILES_FILENAME
-} from '../../../../../shared/web-client/bundled-web-client-manifest'
+import { WEB_CLIENT_FILES_FILENAME } from '../../../../../shared/web-client/bundled-web-client-manifest'
 import { answerWithoutWebClient, createStaticWebClientHandler } from './static-web-client-handler'
 
 type HttpResponseResult = {
@@ -40,11 +38,7 @@ async function startServer(listener: RequestListener): Promise<{ port: number }>
   return { port: address.port }
 }
 
-function sendRawRequest(
-  port: number,
-  method: string,
-  path: string
-): Promise<HttpResponseResult> {
+function sendRawRequest(port: number, method: string, path: string): Promise<HttpResponseResult> {
   return new Promise((resolve, reject) => {
     const req = httpRequest(
       {
@@ -119,7 +113,7 @@ afterEach(async () => {
 })
 
 describe('static-web-client-handler /api/health', () => {
-  it('answers GET and HEAD /api/health and rejects unsupported methods without a web client', async () => {
+  it('handles GET, HEAD, and 405 on /api/health without a web client', async () => {
     const { port } = await startServer(answerWithoutWebClient)
 
     const getRes = await sendRawRequest(port, 'GET', '/api/health')
@@ -174,7 +168,7 @@ describe('static-web-client-handler /api/health', () => {
     expect((await sendRawRequest(damagedPort, 'GET', '/web-index.html')).statusCode).toBe(404)
   })
 
-  it('answers GET, HEAD, query strings, and 405 on /api/health when a bundle is present', async () => {
+  it('handles GET, HEAD, query strings, and 405 on /api/health with a bundle', async () => {
     const bundleDir = join(scratch, 'bundle')
     createBundleFixture(bundleDir)
     const { port } = await startServer(createStaticWebClientHandler(bundleDir))
