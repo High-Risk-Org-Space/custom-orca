@@ -38,4 +38,4 @@ pnpm dev
 
 ## License
 
-Forked from upstream Orca. Upstream code is under the [MIT License](LICENSE) (Copyright (c) 2026 Lovecast Inc.); modifications and additions in this fork are all rights reserved.
+Forked from upstream Orca. Upstream code is under the [MIT License](LICENSE) (Copyright (c) 2026 Lovecast Inc.); modifications and additions in this fork are not covered by that licence.
