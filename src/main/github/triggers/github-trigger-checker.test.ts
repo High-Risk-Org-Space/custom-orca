@@ -36,6 +36,7 @@ import {
   writeGitHubTriggerState,
   type GitHubTriggerState
 } from './github-trigger-state'
+import { CURSOR_OVERLAP_MS } from './github-trigger-subject-poll'
 
 const VIEWER: GhViewerIdentity = { id: '101', login: 'octo-owner' }
 
@@ -290,6 +291,71 @@ describe('GitHubTriggerChecker', () => {
     await checker.tick()
     expect(delivered.slice(2).map((e) => e.event)).toEqual(['pr_pushed', 'ci_finished'])
     expect(delivered[3]!.text).toContain('result=passed')
+  })
+
+  it('advances subject poll sinceMs past minListenerSince once lastPolledAt moves ahead', async () => {
+    const createdAt = 1_000_000
+    let clock = 2_000_000
+    let state: GitHubTriggerState = emptyGitHubTriggerState()
+    const issueCommentSince: string[] = []
+    const reviewCommentSince: string[] = []
+
+    const pr: GhPullRequest = {
+      number: 77,
+      title: 'Advance cursor',
+      state: 'open',
+      draft: false,
+      mergeable: true,
+      html_url: 'https://github.com/acme/widgets/pull/77',
+      created_at: new Date(createdAt).toISOString(),
+      updated_at: new Date(1_900_000).toISOString(),
+      head: { sha: 'aaaaaaa1111111' },
+      base: { sha: 'bbbbbbb2222222' }
+    }
+
+    const checker = new GitHubTriggerChecker({
+      automations: () => [
+        makeAutomation(
+          'auto-pr-comments',
+          [
+            makeRule('comment', { subject: 'acme/widgets#77' }),
+            makeRule('review_comment', { subject: 'acme/widgets#77' })
+          ],
+          createdAt
+        )
+      ],
+      bots: () => [makeBot()],
+      registeredRepos: () => ['acme/widgets'],
+      isGhSignedIn: async () => 'signed-in',
+      api: makeApi({
+        getPullRequest: async () => pr,
+        listIssueComments: async (_repo, sinceIso) => {
+          issueCommentSince.push(sinceIso)
+          return []
+        },
+        listReviewComments: async (_repo, sinceIso) => {
+          reviewCommentSince.push(sinceIso)
+          return []
+        }
+      }),
+      runForEvent: async () => {},
+      readState: async () => structuredClone(state),
+      writeState: async (next) => {
+        state = structuredClone(next)
+      },
+      now: () => clock
+    })
+
+    await checker.tick()
+    expect(issueCommentSince).toEqual([new Date(createdAt).toISOString()])
+    expect(reviewCommentSince).toEqual([new Date(createdAt).toISOString()])
+    expect(state.subjects['acme/widgets#77']?.lastPolledAt).toBe(2_000_000)
+
+    clock = 2_065_000
+    await checker.tick()
+    const expectedSinceIso = new Date(2_000_000 - CURSOR_OVERLAP_MS).toISOString()
+    expect(issueCommentSince).toEqual([new Date(createdAt).toISOString(), expectedSinceIso])
+    expect(reviewCommentSince).toEqual([new Date(createdAt).toISOString(), expectedSinceIso])
   })
 
   it('maps repo-scoped PR, issue, comment, review, label, assign, deploy, security, and notification events with self-loop & filter guards', async () => {

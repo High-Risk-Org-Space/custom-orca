@@ -47,7 +47,7 @@ export async function pollSubjectScope(
   const prior = state.subjects[subject]
   const minListenerSince = Math.min(...targets.map(ctx.targetSince))
   const sinceMs = prior
-    ? Math.min(minListenerSince, Math.max(0, prior.lastPolledAt - CURSOR_OVERLAP_MS))
+    ? Math.max(minListenerSince, prior.lastPolledAt - CURSOR_OVERLAP_MS)
     : minListenerSince
   const sinceIso = new Date(sinceMs).toISOString()
   const wanted = new Set(targets.map((t) => t.rule.event))
