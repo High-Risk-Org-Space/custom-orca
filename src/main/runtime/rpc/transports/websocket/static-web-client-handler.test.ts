@@ -6,7 +6,6 @@ import {
   type RequestListener,
   type Server
 } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,7 +14,7 @@ import {
 } from '../../../../../shared/web-client/bundled-web-client-manifest'
 import { answerWithoutWebClient, createStaticWebClientHandler } from './static-web-client-handler'
 
-interface HttpResponseResult {
+type HttpResponseResult = {
   statusCode: number
   headers: IncomingHttpHeaders
   body: string
@@ -34,7 +33,10 @@ async function startServer(listener: RequestListener): Promise<{ port: number }>
       resolve()
     })
   })
-  const address = server.address() as AddressInfo
+  const address = server.address()
+  if (!address || typeof address === 'string') {
+    throw new Error('Expected TCP server address')
+  }
   return { port: address.port }
 }
 
