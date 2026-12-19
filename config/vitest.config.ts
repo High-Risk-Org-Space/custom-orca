@@ -24,6 +24,8 @@ const nodeRuntimeInclude = process.versions.bun
   ? getNodeRuntimeInclude({ filters: readRunFilters() })
   : []
 const balancedShards = process.env.ORCA_BALANCE_UNIT_SHARDS === '1'
+const applyUnitExclude = balancedShards || process.env.ORCA_APPLY_UNIT_EXCLUDE === '1'
+const disableForceRerunTriggers = process.env.ORCA_VITEST_NO_FORCE_RERUN === '1'
 // An Orca terminal publishes its WSL hosts gate to children; empty reads as unset, so tests resolve their own.
 const gitEnv = { ...gitSigningOffEnv(), ORCA_WSL_HOSTS_GATE_STATE: '' }
 const moduleCachePath = process.env.ORCA_UNIT_MODULE_CACHE_PATH
@@ -140,7 +142,7 @@ const testOptions = {
   ],
   setupFiles: UNIT_SETUP_FILES.map((file) => resolve(file)),
   include: UNIT_INCLUDE,
-  exclude: balancedShards ? UNIT_EXCLUDE : defaultExclude,
+  exclude: applyUnitExclude ? UNIT_EXCLUDE : defaultExclude,
   hookTimeout: 60_000,
   testTimeout: 30_000
 }
@@ -240,14 +242,16 @@ export default defineConfig(() => {
     ...vitestBaseConfig,
     test: {
       ...vitestBaseConfig.test,
-      forceRerunTriggers: [
-        ...configDefaults.forceRerunTriggers,
-        '**/pnpm-lock.yaml',
-        '**/pnpm-workspace.yaml',
-        '**/config/**',
-        '**/patches/**',
-        '**/src/packages/**'
-      ],
+      forceRerunTriggers: disableForceRerunTriggers
+        ? []
+        : [
+            ...configDefaults.forceRerunTriggers,
+            '**/pnpm-lock.yaml',
+            '**/pnpm-workspace.yaml',
+            '**/config/**',
+            '**/patches/**',
+            '**/src/packages/**'
+          ],
       sequence: { sequencer: balancedShards ? TimingSequencer : RuntimeSequencer },
       ...(balancedShards
         ? {
