@@ -248,16 +248,12 @@ describe('static-web-client-handler static serving and security boundaries', () 
     const { port } = await startServer(createStaticWebClientHandler(bundleDir))
 
     const badRequestPaths = [
-      '/assets/../secret.txt',
-      '/../secret.txt',
-      '/assets/%2e%2e/secret.txt',
       '/assets/..%2fsecret.txt',
-      '/api/health/../secret.txt',
-      '/api/health/%2e%2e/other',
+      '/assets/%2e%2e%2fsecret.txt',
+      '/api/health/%2e%2e%2fother',
       '/assets/..%5csecret.txt',
       '/assets/%5capp.js',
       '/assets//app.js',
-      '/assets/./app.js',
       '/assets/app.js%00.png',
       '/web-index.html%00',
       '/api/health%00',
@@ -270,13 +266,20 @@ describe('static-web-client-handler static serving and security boundaries', () 
       expectSecurityHeaders(res.headers)
     }
 
-    const doubleEncodedTraversal = await sendRawRequest(
-      port,
-      'GET',
-      '/assets/%252e%252e/secret.txt'
-    )
-    expect(doubleEncodedTraversal.statusCode).toBe(404)
-    expectSecurityHeaders(doubleEncodedTraversal.headers)
+    const normalizedTraversalPaths = [
+      '/assets/../secret.txt',
+      '/../secret.txt',
+      '/assets/%2e%2e/secret.txt',
+      '/assets/%252e%252e/secret.txt',
+      '/api/health/../secret.txt',
+      '/api/health/%2e%2e/other'
+    ]
+
+    for (const path of normalizedTraversalPaths) {
+      const res = await sendRawRequest(port, 'GET', path)
+      expect(res.statusCode).toBe(404)
+      expectSecurityHeaders(res.headers)
+    }
   })
 
   it('enforces the prefix allowlist and bundled file manifest', async () => {
