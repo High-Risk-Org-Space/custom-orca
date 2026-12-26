@@ -130,7 +130,7 @@ export async function pollSubjectScope(
     }
   }
 
-  let ciDelivered = false
+  const deliveredCiKinds = new Set<'ci_failed' | 'ci_passed' | 'ci_finished'>()
   for (const candidate of candidates) {
     for (const target of targets) {
       const delivered = await ctx.dispatch(target, candidate, ctx.targetSince(target))
@@ -140,13 +140,15 @@ export async function pollSubjectScope(
           candidate.event === 'ci_passed' ||
           candidate.event === 'ci_finished')
       ) {
-        ciDelivered = true
+        deliveredCiKinds.add(candidate.event)
       }
     }
   }
-  if (pendingCiHead && ciDelivered) {
+  if (pendingCiHead && deliveredCiKinds.size > 0) {
     for (const kind of pendingCiKinds) {
-      recordSubjectCiEmitted(nextCursor, pendingCiHead, kind)
+      if (deliveredCiKinds.has(kind) || !wanted.has(kind)) {
+        recordSubjectCiEmitted(nextCursor, pendingCiHead, kind)
+      }
     }
   }
   state.subjects[subject] = nextCursor
