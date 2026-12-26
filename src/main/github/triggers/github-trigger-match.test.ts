@@ -76,7 +76,7 @@ describe('githubRuleTargets', () => {
     id: 'auto-1',
     createdAt: 1000,
     enabled,
-    bot: { botId: 'bot-1' },
+    bot: { botId: 'bot-1', runsIn: 'chat' as const, resultsTo: 'chat' as const },
     on
   })
 
