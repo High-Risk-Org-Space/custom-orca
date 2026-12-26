@@ -742,6 +742,76 @@ describe('GitHubTriggerChecker', () => {
     await checker.tick() // still within 120s backoff!
     expect(runsCalls).toBe(2)
   })
+
+  it('skips non-matching and stale notifications before spending the detail read budget', async () => {
+    const clock = 3_000_000
+    const createdAt = clock - 60_000
+    const readUrls: string[] = []
+    const delivered: AutomationRunEvent[] = []
+    const notifications: GhNotification[] = [
+      ...Array.from({ length: 5 }, (_, i) => ({
+        id: `ignored-${i}`,
+        reason: i === 0 ? 'subscribed' : 'author',
+        updated_at: new Date(clock).toISOString(),
+        repository: { full_name: 'acme/widgets' },
+        subject: {
+          title: `Noise ${i}`,
+          latest_comment_url: `https://api.github.com/repos/acme/widgets/issues/comments/${i + 1}`
+        }
+      })),
+      {
+        id: 'stale-mention',
+        reason: 'mention',
+        updated_at: new Date(createdAt - 10_000).toISOString(),
+        repository: { full_name: 'acme/widgets' },
+        subject: {
+          title: 'Old mention',
+          latest_comment_url: 'https://api.github.com/repos/acme/widgets/issues/comments/90'
+        }
+      },
+      {
+        id: 'real-mention',
+        reason: 'mention',
+        updated_at: new Date(clock).toISOString(),
+        repository: { full_name: 'acme/widgets' },
+        subject: {
+          title: 'Real mention',
+          latest_comment_url: 'https://api.github.com/repos/acme/widgets/issues/comments/99'
+        }
+      }
+    ]
+    const checker = new GitHubTriggerChecker({
+      automations: () => [makeAutomation('a1', [makeRule('mentioned')], createdAt)],
+      bots: () => [makeBot()],
+      registeredRepos: () => [],
+      isGhSignedIn: async () => 'signed-in',
+      api: makeApi({
+        listNotifications: async () => ({ notModified: false, notifications }),
+        readApiResource: async (url) => {
+          readUrls.push(url)
+          return {
+            user: { id: 303, login: 'dana' },
+            body: 'Hey @octo-owner take a look',
+            html_url: 'https://github.com/acme/widgets/issues/12#issuecomment-99'
+          }
+        }
+      }),
+      runForEvent: async (_id, event) => {
+        delivered.push(event)
+      },
+      readState: async () => emptyGitHubTriggerState(),
+      writeState: async () => {},
+      now: () => clock
+    })
+
+    await checker.tick()
+
+    expect(readUrls).toEqual(['https://api.github.com/repos/acme/widgets/issues/comments/99'])
+    expect(delivered).toHaveLength(1)
+    expect(delivered[0]?.event).toBe('mentioned')
+    expect(delivered[0]?.url).toBe('https://github.com/acme/widgets/issues/12#issuecomment-99')
+    expect(delivered[0]?.text).toContain('Hey @octo-owner take a look')
+  })
 })
 
 describe('GitHub trigger safety validators', () => {

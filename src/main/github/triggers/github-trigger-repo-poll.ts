@@ -209,6 +209,10 @@ export async function pollNotificationsScope(
   }
   let detailReads = 0
   for (const notif of response.notifications) {
+    const preview = notificationCandidate(notif, sinceMs)
+    if (!preview) {
+      continue
+    }
     let detail:
       | {
           actor?: { id?: number | string; login?: string } | null
@@ -229,7 +233,7 @@ export async function pollNotificationsScope(
           )
           .catch(() => undefined)) ?? undefined
     }
-    const candidate = notificationCandidate(notif, sinceMs, detail)
+    const candidate = detail ? notificationCandidate(notif, sinceMs, detail) : preview
     if (!candidate) {
       continue
     }
