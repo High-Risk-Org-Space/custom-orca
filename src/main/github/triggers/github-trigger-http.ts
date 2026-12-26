@@ -63,13 +63,21 @@ export function parseIncludedHttpResponse(stdout: string): {
   headers: Record<string, string>
   body: string
 } {
-  const separator = stdout.includes('\r\n\r\n') ? '\r\n\r\n' : '\n\n'
-  const idx = stdout.indexOf(separator)
-  if (idx === -1) {
+  const crlfIdx = stdout.indexOf('\r\n\r\n')
+  const lfIdx = stdout.indexOf('\n\n')
+  let idx: number
+  let separatorLength: number
+  if (crlfIdx !== -1 && (lfIdx === -1 || crlfIdx < lfIdx)) {
+    idx = crlfIdx
+    separatorLength = 4
+  } else if (lfIdx !== -1) {
+    idx = lfIdx
+    separatorLength = 2
+  } else {
     return { status: 200, headers: {}, body: stdout }
   }
   const rawHead = stdout.slice(0, idx)
-  const body = stdout.slice(idx + separator.length)
+  const body = stdout.slice(idx + separatorLength)
   const lines = rawHead.split(/\r?\n/)
   const statusMatch = /^HTTP\/\S+\s+(\d{3})/.exec(lines[0] ?? '')
   const status = statusMatch ? Number(statusMatch[1]) : 200
