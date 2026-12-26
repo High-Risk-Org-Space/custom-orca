@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -130,6 +130,9 @@ describe('github trigger state persistence', () => {
     expect(loaded.repos).toEqual({ 'acme/widgets': { lastPolledAt: 6000 } })
     expect(loaded.deliveredKeys).toHaveLength(MAX_DELIVERED_KEYS)
     expect(loaded.deliveredKeys[0]).toBe('a1\0k:15')
+
+    await writeFile(statePath, '{not valid json', 'utf-8')
+    expect(await readGitHubTriggerState(statePath)).toEqual(emptyGitHubTriggerState())
   })
 })
 
@@ -291,6 +294,66 @@ describe('GitHubTriggerChecker', () => {
     await checker.tick()
     expect(delivered.slice(2).map((e) => e.event)).toEqual(['pr_pushed', 'ci_finished'])
     expect(delivered[3]!.text).toContain('result=passed')
+  })
+
+  it('retries only the failed CI event kind when another CI kind delivered in the same poll', async () => {
+    let clock = 2_000_000
+    let state: GitHubTriggerState = emptyGitHubTriggerState()
+    let failCiFinishedOnce = true
+    const delivered: AutomationRunEvent[] = []
+
+    const pr: GhPullRequest = {
+      number: 78,
+      title: 'Partial CI dispatch failure',
+      state: 'open',
+      draft: false,
+      mergeable: true,
+      html_url: 'https://github.com/acme/widgets/pull/78',
+      created_at: new Date(1_500_000).toISOString(),
+      updated_at: new Date(1_900_000).toISOString(),
+      head: { sha: 'ddddddd4444444' },
+      base: { sha: 'eeeeeee5555555' }
+    }
+
+    const checker = new GitHubTriggerChecker({
+      automations: () => [
+        makeAutomation('auto-pr-partial-ci', [
+          makeRule('ci_failed', { subject: 'acme/widgets#78' }),
+          makeRule('ci_finished', { subject: 'acme/widgets#78' })
+        ])
+      ],
+      bots: () => [makeBot()],
+      registeredRepos: () => ['acme/widgets'],
+      isGhSignedIn: async () => 'signed-in',
+      api: makeApi({
+        getPullRequest: async () => pr,
+        getPRCheckRollup: async () => [{ name: 'unit', status: 'COMPLETED', conclusion: 'FAILURE' }]
+      }),
+      runForEvent: async (_id, event) => {
+        if (event.event === 'ci_finished' && failCiFinishedOnce) {
+          failCiFinishedOnce = false
+          throw new Error('temporary ci_finished dispatch failure')
+        }
+        delivered.push(event)
+      },
+      readState: async () => structuredClone(state),
+      writeState: async (next) => {
+        state = structuredClone(next)
+      },
+      now: () => clock
+    })
+
+    await checker.tick()
+    expect(delivered.map((e) => e.event)).toEqual(['ci_failed'])
+    expect(state.subjects['acme/widgets#78']?.ciEmitted?.['ddddddd4444444']).toEqual(['ci_failed'])
+
+    clock += 65_000
+    await checker.tick()
+    expect(delivered.map((e) => e.event)).toEqual(['ci_failed', 'ci_finished'])
+    expect(state.subjects['acme/widgets#78']?.ciEmitted?.['ddddddd4444444']).toEqual([
+      'ci_failed',
+      'ci_finished'
+    ])
   })
 
   it('advances subject poll sinceMs past minListenerSince once lastPolledAt moves ahead', async () => {
