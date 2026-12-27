@@ -119,12 +119,13 @@ describe('IdleDispatchMonitor', () => {
           WHERE to_handle = ? AND subject = ?
           ORDER BY sequence ASC`
       )
-      .all(`run:${runId}`, IDLE_DISPATCH_REMINDER_SUBJECT) as {
-      id: string
-      subject: string
-      body: string
-      payload: string | null
-    }[]
+      .all(`run:${runId}`, IDLE_DISPATCH_REMINDER_SUBJECT)
+      .map((row) => ({
+        id: String(row.id),
+        subject: String(row.subject),
+        body: String(row.body),
+        payload: typeof row.payload === 'string' ? row.payload : null
+      }))
   }
 
   function markResting(
