@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto'
 import type { OrchestrationDb } from '../../db/orchestration-db'
-import { runLifecycleWriteTransaction } from '../../db/lifecycle-write-transaction-runner'
 import type { DispatchContextRow } from '../../db/orchestration-records'
 import { replaceWrappedDispatchCapabilities } from '../../terminal-authority/views/worker-terminal-redaction'
 import { dispatchReportMailbox } from '../reports/dispatch-report-mailbox'
@@ -152,41 +151,39 @@ export function sendIdleReminder(
   const woken: [string, string][] = []
   let sent = false
   try {
-    sent = runLifecycleWriteTransaction(db.db, 'idle_dispatch_reminder', () => {
-      escalateWorkerFailure(
-        db,
-        dispatch,
-        {
-          id: params.id,
-          from: params.from,
-          mailbox: () => dispatchReportMailbox(db, dispatch),
-          describe: (task) => ({
-            subject: IDLE_DISPATCH_REMINDER_SUBJECT,
-            body: describeIdleReminder({
-              from: params.from,
-              task,
-              dispatchId: dispatch.id,
-              idleDurationMs: params.idleDurationMs,
-              reminderNumber: params.reminderNumber,
-              maxReminders: params.maxReminders,
-              activeTaskNote,
-              lastOutput: params.lastOutput
-            })
-          }),
-          payload: {
-            taskId: dispatch.task_id,
+    escalateWorkerFailure(
+      db,
+      dispatch,
+      {
+        id: params.id,
+        from: params.from,
+        mailbox: () => dispatchReportMailbox(db, dispatch),
+        describe: (task) => ({
+          subject: IDLE_DISPATCH_REMINDER_SUBJECT,
+          body: describeIdleReminder({
+            from: params.from,
+            task,
             dispatchId: dispatch.id,
-            handle: params.from,
-            stopReason: 'idle-reminder',
             idleDurationMs: params.idleDurationMs,
             reminderNumber: params.reminderNumber,
-            maxReminders: params.maxReminders
-          }
-        },
-        (handle, type) => woken.push([handle, type])
-      )
-      return db.getMessageById(params.id) !== undefined
-    })
+            maxReminders: params.maxReminders,
+            activeTaskNote,
+            lastOutput: params.lastOutput
+          })
+        }),
+        payload: {
+          taskId: dispatch.task_id,
+          dispatchId: dispatch.id,
+          handle: params.from,
+          stopReason: 'idle-reminder',
+          idleDurationMs: params.idleDurationMs,
+          reminderNumber: params.reminderNumber,
+          maxReminders: params.maxReminders
+        }
+      },
+      (handle, type) => woken.push([handle, type])
+    )
+    sent = db.getMessageById(params.id) !== undefined
   } catch (error) {
     console.warn('[orchestration] sending an idle-dispatch reminder failed', dispatch.id, error)
   }
