@@ -166,7 +166,7 @@ export class IdleDispatchMonitor implements IdleDispatchMonitorTimers {
         return
       }
       this.noteIdle(dispatchId, {
-        from: dispatch.assignee_handle,
+        from: dispatch.assignee_handle ?? `dispatch:${dispatchId}`,
         lastOutput: this.readStoredLastOutput(presence.report),
         idleSince: readWorkerPresenceUpdatedAt(db, dispatchId)
       })

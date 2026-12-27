@@ -245,7 +245,7 @@ describe('IdleDispatchMonitor', () => {
     markResting(monitor)
     expect(monitor.size).toBe(1)
 
-    db.completeDispatch(dispatchId, 'done')
+    db.completeDispatch(dispatchId)
     advanceBy(INTERVAL_MS * 3)
 
     expect(idleReminders()).toHaveLength(0)
