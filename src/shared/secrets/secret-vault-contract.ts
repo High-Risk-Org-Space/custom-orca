@@ -65,14 +65,10 @@ export function normalizeHostPattern(raw: string): string {
   return wildcard ? `*.${base}` : base
 }
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
+
 export function isLoopbackHost(hostname: string): boolean {
-  const normalized = hostname.trim().toLowerCase()
-  return (
-    normalized === 'localhost' ||
-    normalized === '127.0.0.1' ||
-    normalized === '::1' ||
-    normalized === '[::1]'
-  )
+  return LOOPBACK_HOSTS.has(hostname.trim().toLowerCase())
 }
 
 export function normalizeHostnameForMatch(hostname: string): string {
@@ -138,21 +134,18 @@ export function buildSecretRedactionVariants(secret: string): string[] {
     return []
   }
   const raw = Buffer.from(secret, 'utf8')
-  const base64 = raw.toString('base64')
-  const base64NoPad = base64.replace(/=+$/, '')
-  const base64Url = raw.toString('base64url')
-  const urlEncoded = encodeURIComponent(secret)
-  const formEncoded = urlEncoded.replace(/%20/g, '+')
-  const variants = new Set<string>([
+  const b64 = raw.toString('base64')
+  const enc = encodeURIComponent(secret)
+  const set = new Set([
     secret,
-    base64,
-    base64NoPad,
-    base64Url,
-    urlEncoded,
-    formEncoded
+    b64,
+    b64.replace(/=+$/, ''),
+    raw.toString('base64url'),
+    enc,
+    enc.replace(/%20/g, '+')
   ])
-  variants.delete('')
-  return [...variants].sort((a, b) => b.length - a.length)
+  set.delete('')
+  return [...set].sort((a, b) => b.length - a.length)
 }
 
 export function redactSecrets(text: string, secrets: readonly string[]): string {
@@ -255,6 +248,20 @@ export const SecretOfferStatusSchema = lazyZodSchema(() =>
   z.enum(['pending', 'saved', 'dismissed'])
 )
 export type SecretOfferStatus = z.infer<typeof SecretOfferStatusSchema>
+
+export const StoredSecretOfferSchema = lazyZodSchema(() =>
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string(),
+    allowedHosts: z.array(z.string()),
+    headerName: z.string(),
+    headerScheme: z.string(),
+    callerSessionId: z.string().optional(),
+    callerLabel: z.string().optional(),
+    createdAt: z.number()
+  })
+)
 
 export const SecretOfferSchema = lazyZodSchema(() =>
   z.object({

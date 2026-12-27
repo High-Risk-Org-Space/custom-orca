@@ -1,5 +1,5 @@
 import { BotMemoryUpdatedNoteSchema } from '../../../shared/bots/bot-memory-updated-note'
-import { SecretOfferSchema } from '../../../shared/secrets/secret-vault-contract'
+import { StoredSecretOfferSchema } from '../../../shared/secrets/secret-vault-contract'
 // What a bot's chat adds to a saved journal, declared so strict storage keeps it.
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
@@ -311,5 +311,5 @@ export const storedBotStatusNotes = {
   workspaceRemoved: lazyZodSchema(() =>
     z.object({ botId: z.string(), name: z.string() }).optional()
   ),
-  secretOffer: lazyZodSchema(() => SecretOfferSchema.optional())
+  secretOffer: lazyZodSchema(() => StoredSecretOfferSchema.optional())
 }
