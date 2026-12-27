@@ -169,9 +169,8 @@ export function AddSecretDialog({
       onSaved()
     } catch (failure) {
       setError(errorMessage(failure))
-    } finally {
-      setSubmitting(false)
     }
+    setSubmitting(false)
   }
 
   return (
@@ -294,9 +293,8 @@ function EditSecretMetadataForm({
       onSaved()
     } catch (failure) {
       setError(errorMessage(failure))
-    } finally {
-      setSubmitting(false)
     }
+    setSubmitting(false)
   }
 
   return (

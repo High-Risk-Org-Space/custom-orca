@@ -78,9 +78,8 @@ export function NativeChatSecretOfferCard({ offer }: { offer: SecretOffer }): Re
       )
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setSubmitting(false)
     }
+    setSubmitting(false)
   }
 
   const handleDismiss = async (): Promise<void> => {
@@ -92,9 +91,8 @@ export function NativeChatSecretOfferCard({ offer }: { offer: SecretOffer }): Re
       setStatus('dismissed')
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setSubmitting(false)
     }
+    setSubmitting(false)
   }
 
   const headerPreview = formatSecretHeaderPreview(offer.headerName, offer.headerScheme)

@@ -35,9 +35,8 @@ export function SecretsPane(): React.JSX.Element {
       setSecrets(await listSecrets())
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : String(error))
-    } finally {
-      setLoading(false)
     }
+    setLoading(false)
   }, [])
 
   useEffect(() => {

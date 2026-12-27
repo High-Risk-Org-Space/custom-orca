@@ -47,9 +47,8 @@ function RotateSecretForm({
       onSaved()
     } catch (failure) {
       setError(errorMessage(failure))
-    } finally {
-      setSubmitting(false)
     }
+    setSubmitting(false)
   }
 
   return (
@@ -144,9 +143,8 @@ export function DeleteSecretDialog({
       onDeleted()
     } catch (failure) {
       setError(errorMessage(failure))
-    } finally {
-      setSubmitting(false)
     }
+    setSubmitting(false)
   }
 
   return (
