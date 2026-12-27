@@ -11,6 +11,7 @@ import { NativeChatConnectorOfferCard } from './NativeChatConnectorOfferCard'
 import { NativeChatImportDoneCard } from './NativeChatImportDoneCard'
 import { NativeChatImportPlanCard } from './NativeChatImportPlanCard'
 import { NativeChatMemoryUpdatedRow } from './NativeChatMemoryUpdatedRow'
+import { NativeChatSecretOfferCard } from './NativeChatSecretOfferCard'
 import { NativeChatToolAddedCard } from './NativeChatToolAddedCard'
 
 export type NativeChatBotCardContext = {
@@ -50,7 +51,8 @@ const DESKTOP_BOT_CARDS: {
   composioSetup: (card, { fallback }) => <ComposioSetupChatCard card={card} fallback={fallback} />,
   createOffer: (offer, { messageId, fallback }) => (
     <NativeChatBotCreateOfferCard offer={offer} messageId={messageId} fallback={fallback} />
-  )
+  ),
+  secretOffer: (offer) => <NativeChatSecretOfferCard offer={offer} />
 }
 
 function drawCard<K extends NativeChatBlockBotCardKind>(

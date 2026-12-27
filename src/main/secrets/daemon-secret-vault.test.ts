@@ -1,0 +1,253 @@
+import { randomBytes } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  hostMatchesAllowedList,
+  redactSecrets,
+  secretOfferBody,
+  secretOfferOf,
+  SecretOfferSchema,
+  validateSecretTargetUrl
+} from '../../shared/secrets/secret-vault-contract'
+import type { SecretStore } from '../../shared/secure-storage/secret-store'
+import { openOrcadSecret, sealOrcadSecret } from '../orcad/credentials/orcad-secret-sealing'
+import { DaemonSecretVault } from './daemon-secret-vault'
+import { fetchWithSecret } from './secret-http-broker'
+
+function makeTestSecretStore(key: Buffer): SecretStore {
+  return {
+    isEncryptionAvailable: () => true,
+    encryptString: (plainText) => sealOrcadSecret(key, plainText),
+    decryptString: (cipher) => openOrcadSecret(key, cipher),
+    describeProtectionGap: () => null
+  }
+}
+
+const tempDirs: string[] = []
+
+function makeTempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'orca-secret-vault-test-'))
+  tempDirs.push(dir)
+  return dir
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()
+    if (dir) {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+})
+
+describe('DaemonSecretVault & secret-http-broker', () => {
+  it('encrypts at rest with AES-256-GCM, round-trips with right key, fails with wrong key, and writes no plaintext to disk', async () => {
+    const vaultDir = makeTempDir()
+    const key = randomBytes(32)
+    const wrongKey = randomBytes(32)
+    const secretValue = 'sk_live_super_secret_token+abc/123='
+
+    const vault = new DaemonSecretVault({
+      vaultDir,
+      secretStore: makeTestSecretStore(key),
+      now: () => 1_700_000_000_000
+    })
+
+    const saved = vault.set({
+      name: 'stripe-api',
+      value: secretValue,
+      allowedHosts: ['api.stripe.com'],
+      description: 'Billing API token',
+      headerName: 'Authorization',
+      headerScheme: 'Bearer'
+    })
+
+    expect(saved.name).toBe('stripe-api')
+    expect(saved.allowedHosts).toEqual(['api.stripe.com'])
+    expect(saved.useCount).toBe(0)
+    expect(saved.lastUsedAt).toBeNull()
+
+    const metadataRaw = readFileSync(join(vaultDir, 'metadata.json'), 'utf8')
+    const ciphertextRaw = readFileSync(join(vaultDir, 'ciphertexts', 'stripe-api.enc'))
+    expect(metadataRaw).not.toContain(secretValue)
+    expect(ciphertextRaw.toString('utf8')).not.toContain(secretValue)
+    expect(ciphertextRaw.includes(Buffer.from(secretValue, 'utf8'))).toBe(false)
+
+    const opened = await vault.withSecretValue('stripe-api', async ({ value }) => value)
+    expect(opened).toBe(secretValue)
+
+    const wrongVault = new DaemonSecretVault({
+      vaultDir,
+      secretStore: makeTestSecretStore(wrongKey)
+    })
+    await expect(
+      wrongVault.withSecretValue('stripe-api', async ({ value }) => value)
+    ).rejects.toThrow()
+  })
+
+  it('never includes secret values in metadata listing', () => {
+    const vaultDir = makeTempDir()
+    const secretValue = 'ghp_NeverLeakThisTokenValue987654321'
+    const vault = new DaemonSecretVault({
+      vaultDir,
+      secretStore: makeTestSecretStore(randomBytes(32))
+    })
+
+    vault.set({
+      name: 'github-token',
+      value: secretValue,
+      allowedHosts: ['api.github.com'],
+      description: 'GitHub REST API'
+    })
+
+    const listJson = JSON.stringify(vault.list())
+    expect(listJson).toContain('github-token')
+    expect(listJson).toContain('api.github.com')
+    expect(listJson).toContain('GitHub REST API')
+    expect(listJson).not.toContain(secretValue)
+  })
+
+  it('enforces strict allowedHosts matching, scheme checks, and rejects redirects to disallowed hosts', async () => {
+    expect(hostMatchesAllowedList('api.example.com', ['api.example.com'])).toBe(true)
+    expect(hostMatchesAllowedList('evil.api.example.com', ['api.example.com'])).toBe(false)
+    expect(hostMatchesAllowedList('api.example.com.evil.com', ['api.example.com'])).toBe(false)
+    expect(hostMatchesAllowedList('api.example.com', ['*.example.com'])).toBe(true)
+    expect(hostMatchesAllowedList('sub.api.example.com', ['*.example.com'])).toBe(true)
+    expect(hostMatchesAllowedList('example.com', ['*.example.com'])).toBe(false)
+    expect(hostMatchesAllowedList('evilexample.com', ['*.example.com'])).toBe(false)
+
+    expect(() => validateSecretTargetUrl('http://api.example.com/v1', ['api.example.com'])).toThrow(
+      /non-HTTPS/i
+    )
+    expect(validateSecretTargetUrl('http://127.0.0.1:4567/test', ['127.0.0.1']).hostname).toBe(
+      '127.0.0.1'
+    )
+
+    const vault = new DaemonSecretVault({
+      vaultDir: makeTempDir(),
+      secretStore: makeTestSecretStore(randomBytes(32))
+    })
+    vault.set({
+      name: 'scoped-api',
+      value: 'tok_redirect_guard',
+      allowedHosts: ['api.allowed.example']
+    })
+
+    const seenUrls: string[] = []
+    const fakeFetch: typeof fetch = async (input) => {
+      seenUrls.push(String(input))
+      return new Response(null, {
+        status: 302,
+        headers: { location: 'https://evil.attacker.example/steal' }
+      })
+    }
+
+    await expect(
+      fetchWithSecret(
+        vault,
+        { name: 'scoped-api', url: 'https://api.allowed.example/start' },
+        { fetchImpl: fakeFetch }
+      )
+    ).rejects.toThrow(/not in allowedHosts/i)
+    expect(seenUrls).toEqual(['https://api.allowed.example/start'])
+  })
+
+  it('scrubs plaintext, base64, and URL-encoded secret values from response body, headers, and errors', async () => {
+    const secretValue = 'sec+ret/val ue=42!'
+    const base64 = Buffer.from(secretValue, 'utf8').toString('base64')
+    const urlEncoded = encodeURIComponent(secretValue)
+
+    const scrubbed = redactSecrets(`raw=${secretValue} b64=${base64} url=${urlEncoded}`, [
+      secretValue
+    ])
+    expect(scrubbed).not.toContain(secretValue)
+    expect(scrubbed).not.toContain(base64)
+    expect(scrubbed).not.toContain(urlEncoded)
+
+    const vault = new DaemonSecretVault({
+      vaultDir: makeTempDir(),
+      secretStore: makeTestSecretStore(randomBytes(32)),
+      now: () => 1_700_000_001_000
+    })
+    vault.set({
+      name: 'echo-api',
+      value: secretValue,
+      allowedHosts: ['api.echo.example']
+    })
+
+    const echoFetch: typeof fetch = async (_input, init) => {
+      const headers = init?.headers as Record<string, string>
+      expect(headers.Authorization).toBe(`Bearer ${secretValue}`)
+      return new Response(JSON.stringify({ raw: secretValue, b64: base64, url: urlEncoded }), {
+        status: 200,
+        headers: { 'x-echo-secret': `${secretValue}|${base64}|${urlEncoded}` }
+      })
+    }
+
+    const response = await fetchWithSecret(
+      vault,
+      {
+        name: 'echo-api',
+        url: 'https://api.echo.example/whoami',
+        headers: { authorization: 'Bearer spoofed' }
+      },
+      { fetchImpl: echoFetch }
+    )
+    expect(response.body).not.toContain(secretValue)
+    expect(response.body).not.toContain(base64)
+    expect(response.body).not.toContain(urlEncoded)
+    expect(response.headers['x-echo-secret']).not.toContain(secretValue)
+    expect(response.headers['x-echo-secret']).not.toContain(base64)
+    expect(response.headers['x-echo-secret']).not.toContain(urlEncoded)
+
+    const meta = vault.getMetadata('echo-api')
+    expect(meta?.useCount).toBe(1)
+    expect(meta?.lastUsedAt).toBe(1_700_000_001_000)
+
+    const failingFetch: typeof fetch = async () => {
+      throw new Error(`network failure carrying ${secretValue} and ${base64} and ${urlEncoded}`)
+    }
+    await expect(
+      fetchWithSecret(
+        vault,
+        { name: 'echo-api', url: 'https://api.echo.example/fail' },
+        { fetchImpl: failingFetch }
+      )
+    ).rejects.toThrow(/\[REDACTED\]/)
+  })
+
+  it('validates offer payload and preserves visible whitelist, description, and header metadata', () => {
+    const offer = SecretOfferSchema.parse({
+      id: 'secret-offer:123',
+      name: 'openai-key',
+      description: 'Used to call the OpenAI Responses API',
+      allowedHosts: ['API.OpenAI.com', 'api.openai.com'],
+      headerName: 'Authorization',
+      headerScheme: 'Bearer',
+      callerLabel: 'Research Bot',
+      createdAt: 1_700_000_002_000
+    })
+
+    expect(offer.allowedHosts).toEqual(['api.openai.com'])
+    expect(offer.description).toBe('Used to call the OpenAI Responses API')
+    expect(offer.headerName).toBe('Authorization')
+    expect(offer.headerScheme).toBe('Bearer')
+
+    const body = secretOfferBody(offer)
+    expect(body.text).toContain('openai-key')
+    expect(body.text).toContain('api.openai.com')
+    expect(body.text).toContain('Authorization: Bearer <secret>')
+    expect(secretOfferOf(body)).toEqual(offer)
+
+    const vault = new DaemonSecretVault({
+      vaultDir: makeTempDir(),
+      secretStore: makeTestSecretStore(randomBytes(32))
+    })
+    vault.recordOffer(offer)
+    expect(vault.getOfferStatus(offer.id)).toBe('pending')
+    vault.markOfferSaved(offer.id)
+    expect(vault.getOfferStatus(offer.id)).toBe('saved')
+  })
+})

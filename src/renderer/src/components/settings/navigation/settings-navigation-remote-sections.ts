@@ -8,6 +8,7 @@ import {
   getPluginsSectionPresentation
 } from '@/components/settings/plugins/plugins-search'
 import { getPrivacyPaneSearchEntries } from '@/components/settings/privacy/privacy-search'
+import { getSecretsPaneSearchEntries } from '@/components/settings/secrets/secrets-search'
 import { getRepositoryPaneSearchEntries } from '@/components/settings/repository/repository-search'
 import { buildSettingsProjectList } from '@/components/settings/navigation/settings-project-list'
 import { getSshPaneSearchEntries } from '@/components/settings/ssh/ssh-search'
@@ -21,6 +22,7 @@ import {
   Bug,
   Cable,
   FlaskConical,
+  KeyRound,
   Lock,
   Server,
   ShieldCheck,
@@ -86,6 +88,17 @@ export function buildRemoteSettingsSections(
           }
         ]
       : []),
+    {
+      id: 'secrets',
+      title: t('settings.secrets.navTitle', 'Secrets'),
+      description: t(
+        'settings.secrets.navDescription',
+        'Write-only encrypted API secrets scoped to allowed hostnames.'
+      ),
+      icon: KeyRound,
+      searchEntries: getSecretsPaneSearchEntries(),
+      group: 'security'
+    },
     {
       id: 'privacy',
       title: t('auto.hooks.useSettingsNavigationMetadata.3618579df6', 'Privacy & Telemetry'),
