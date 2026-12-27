@@ -67,6 +67,7 @@ function mapVaultError(error: unknown): never {
 export const SECRET_METHODS = [
   defineMethod({
     name: 'secrets.list',
+    permission: 'workspace',
     params: SecretsListParams,
     handler: async (_params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
@@ -76,6 +77,7 @@ export const SECRET_METHODS = [
 
   defineMethod({
     name: 'secrets.set',
+    permission: 'accounts-admin',
     params: SecretsSetParams,
     handler: async (params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
@@ -100,6 +102,7 @@ export const SECRET_METHODS = [
 
   defineMethod({
     name: 'secrets.updateMetadata',
+    permission: 'accounts-admin',
     params: SecretsUpdateMetadataParams,
     handler: async (params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
@@ -121,6 +124,7 @@ export const SECRET_METHODS = [
 
   defineMethod({
     name: 'secrets.rotate',
+    permission: 'accounts-admin',
     params: SecretsRotateParams,
     handler: async (params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
@@ -134,6 +138,7 @@ export const SECRET_METHODS = [
 
   defineMethod({
     name: 'secrets.remove',
+    permission: 'accounts-admin',
     params: SecretsRemoveParams,
     handler: async (params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
@@ -147,6 +152,7 @@ export const SECRET_METHODS = [
 
   defineMethod({
     name: 'secrets.fetch',
+    permission: 'workspace',
     params: SecretsFetchParams,
     handler: async (params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
@@ -166,6 +172,7 @@ export const SECRET_METHODS = [
 
   defineMethod({
     name: 'secrets.offer',
+    permission: 'workspace',
     params: SecretsOfferParams,
     handler: async (params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
@@ -207,6 +214,7 @@ export const SECRET_METHODS = [
 
   defineMethod({
     name: 'secrets.offerStatus',
+    permission: 'workspace',
     params: SecretsOfferActionParams,
     handler: async (params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
@@ -216,6 +224,7 @@ export const SECRET_METHODS = [
 
   defineMethod({
     name: 'secrets.offerDismiss',
+    permission: 'accounts-admin',
     params: SecretsOfferActionParams,
     handler: async (params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
