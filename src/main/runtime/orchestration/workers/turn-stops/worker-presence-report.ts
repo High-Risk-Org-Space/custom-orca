@@ -7,6 +7,7 @@ import { POTENTIALLY_LIVE_REMOTE_ATTACHMENT_STATES } from '../../db/federation/r
 import {
   hasRelayedWorkerReport,
   nextWorkerPresence,
+  parseStoredWorkerRest,
   readWorkerPresence,
   writeWorkerPresence,
   type WorkerPresenceRow
@@ -88,10 +89,14 @@ export function observeWorker(
   const dispatchId = workerTurnStopDispatchId(target)
   const current = readWorkerPresence(db, dispatchId)
   if (observation.presence === 'working') {
-    observeWorkerWorking(db, target, observation.newTurn === true)
-    return false
+    return (
+      observeWorkerWorking(db, target, observation.newTurn === true),
+      deps.idleDispatchMonitor?.release(dispatchId),
+      false
+    )
   }
   if (observation.presence === 'gone') {
+    deps.idleDispatchMonitor?.release(dispatchId)
     // A worker whose Dispatch settled is gone for good, whichever edge sees it go next; one left open
     // (a chat that mail restarts) ends only the provider its fence names.
     const alreadyGone = current?.presence === 'gone' && !isDispatchOpen(db, target)
@@ -139,12 +144,16 @@ export function observeWorker(
     }),
     deps
   )
+  // noteIdle releases prompts automatically and ignores non-resting states.
+  if (target.kind === 'local') {
+    deps.idleDispatchMonitor?.noteIdle(dispatchId, { from: rest.from, lastOutput: rest.lastOutput })
+  }
   // One report per approval: an approval already reported under another rest is in mail too.
   return (
     sent ||
     (rest.approval !== undefined &&
       target.kind === 'local' &&
-      db.getMessageById(approvalReportId(dispatchId, rest.approval.approvalId)) !== undefined)
+      Boolean(db.getMessageById(approvalReportId(dispatchId, rest.approval.approvalId))))
   )
 }
 
@@ -255,7 +264,7 @@ function reconcileWorkerReport(
   if (!row.report || row.presence === 'working' || reportedGeneration >= row.generation) {
     return keep()
   }
-  const rest = parseRest(row.report)
+  const rest = parseStoredWorkerRest<StoredRest>(row.report)
   if (!rest) {
     writeWorkerPresence(db, dispatchId, decided(undefined))
     return false
@@ -333,14 +342,4 @@ function reportedByEarlierBuild(
   return target.kind === 'local'
     ? db.getMessageById(id) !== undefined
     : hasRelayedWorkerReport(db, dispatchId, id)
-}
-
-function parseRest(report: string): StoredRest | null {
-  try {
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only observeWorker writes this column, from a StoredRest.
-    const rest = JSON.parse(report) as StoredRest
-    return typeof rest?.from === 'string' && typeof rest.reason === 'string' ? rest : null
-  } catch {
-    return null
-  }
 }

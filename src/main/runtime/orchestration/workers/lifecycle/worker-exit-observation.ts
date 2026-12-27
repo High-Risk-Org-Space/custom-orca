@@ -77,12 +77,14 @@ export function observeWorkerEnd(
       db.settleWorkerStop(dispatch.id)
     }
     deps.usageLimitStall?.release(dispatch.id)
+    deps.idleDispatchMonitor?.release(dispatch.id)
     return
   }
   // A stop asked for earlier (unconfirmed, or by a runtime before a restart) settles the Dispatch as failed, but sends no mail.
   if (isWorkerStopRequested(state?.state)) {
     db.failDispatch(dispatch.id, end.error, end.options)
     deps.usageLimitStall?.release(dispatch.id)
+    deps.idleDispatchMonitor?.release(dispatch.id)
     return
   }
   let sent = false
@@ -103,6 +105,7 @@ export function observeWorkerEnd(
       deps
     )
     deps.usageLimitStall?.release(dispatch.id)
+    deps.idleDispatchMonitor?.release(dispatch.id)
   } finally {
     if (!sent) {
       armPendingGoneReportRetry(db, dispatch.id, deps)

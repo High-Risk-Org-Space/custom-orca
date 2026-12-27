@@ -165,6 +165,7 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWith
       this.orchestrationDbClosedForQuit = true
       this.restoredMailRedrive.stop()
       this.workerTurnStopReportDeps.usageLimitStall?.dispose()
+      this.workerTurnStopReportDeps.idleDispatchMonitor?.dispose()
       this._orchestrationDb = null
       const stopped = this.orchestrationDbMaintenance?.stop() ?? Promise.resolve()
       this.orchestrationDbMaintenance = undefined
@@ -179,6 +180,7 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWith
   /** A reset removed the escalations held workers' reminders keep: none is owed any more. */
   releaseUsageLimitStalls(): void {
     this.workerTurnStopReportDeps.usageLimitStall?.dispose()
+    this.workerTurnStopReportDeps.idleDispatchMonitor?.dispose()
   }
 
   setOrchestrationDb(db: OrchestrationDb): void {

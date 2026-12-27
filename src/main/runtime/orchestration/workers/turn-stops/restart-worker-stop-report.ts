@@ -35,6 +35,8 @@ export type RestartWorkerStopReportDeps = {
   armUsageLimitStall?: (dispatchId: string) => void
   /** The open Dispatches could not be listed for that: they are listed and armed again later. */
   armUsageLimitStallsLater?: () => void
+  /** No timer outlives a restart: an open resting Dispatch's idle reminder is armed again. */
+  armIdleDispatchMonitor?: (dispatchId: string) => void
   /** A terminal worker resuming after the restart reports for itself once it runs again. */
   resuming?: (dispatchId: string) => boolean
   /** Opens a chat so its status is read from its journal; null when this host runs no chats. */
@@ -190,7 +192,10 @@ export async function reportWorkerStopsAcrossRestart(
   }
   // Armed first, each on its own, so no later read failing here strands a held worker's reminder.
   try {
-    openDispatchIds(db).forEach((dispatchId) => deps.armUsageLimitStall?.(dispatchId))
+    openDispatchIds(db).forEach((dispatchId) => {
+      deps.armUsageLimitStall?.(dispatchId)
+      deps.armIdleDispatchMonitor?.(dispatchId)
+    })
   } catch (error) {
     deps.armUsageLimitStallsLater?.()
     throw error

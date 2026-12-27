@@ -17,6 +17,7 @@ import type { AgentBackgroundWait } from '../../../../../shared/agent-status/lif
 import type { UnconfirmedStartEvidence } from './unconfirmed-start-evidence'
 import type { UsageLimitFacts } from './chat-worker-usage-limit-read'
 import type { UsageLimitStallTimers } from './chat-worker-usage-limit-stall'
+import type { IdleDispatchMonitorTimers } from './idle-dispatch-monitor'
 
 export type WorkerTurnStopReason =
   | 'finished'
@@ -126,6 +127,8 @@ export type WorkerTurnStopReportDeps = {
   bindPendingFallback?: (hasPendingFallback: (paneKey: string) => boolean) => void
   /** A chat worker's usage limit Orca promised to continue: its coordinator hears again if it never does. */
   usageLimitStall?: UsageLimitStallTimers
+  /** Bounded periodic reminder when an open Dispatch remains idle without reporting. */
+  idleDispatchMonitor?: IdleDispatchMonitorTimers
 }
 
 export function workerTurnStopDispatchId(target: WorkerTurnStopDispatch): string {
@@ -153,10 +156,8 @@ export function isDeliberateRest(
   if (stop.requestError && !stop.requestError.heldByWaits) {
     return false
   }
-  if (stop.reason === 'background-wait') {
-    return true
-  }
   return (
+    stop.reason === 'background-wait' ||
     deps.isWaitingForMail(`dispatch:${dispatchId}`) ||
     (stop.reason === 'finished' &&
       (db.awaitsAnswerToLatestQuestion(dispatchId) ||

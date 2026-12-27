@@ -199,6 +199,35 @@ export function hasRelayedWorkerReport(
   )
 }
 
+/** Parses a stored `worker_presence.report` JSON payload, returning null if absent or invalid. */
+export function parseStoredWorkerRest<T extends { from: string; reason: string }>(
+  report: string | null
+): T | null {
+  if (!report) {
+    return null
+  }
+  try {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only observeWorker writes this column, from a StoredRest.
+    const rest = JSON.parse(report) as T
+    return typeof rest?.from === 'string' && typeof rest.reason === 'string' ? rest : null
+  } catch {
+    return null
+  }
+}
+
+/** Epoch ms when the worker presence row was last updated, if recorded. */
+export function readWorkerPresenceUpdatedAt(
+  db: OrchestrationDb,
+  dispatchId: string
+): number | undefined {
+  const row = db.db
+    .prepare('SELECT updated_at FROM worker_presence WHERE dispatch_id = ?')
+    .get(dispatchId)
+  const updatedAt = typeof row?.updated_at === 'string' ? exposeUtcTimestamp(row.updated_at) : null
+  const parsed = updatedAt ? Date.parse(updatedAt) : Number.NaN
+  return Number.isNaN(parsed) ? undefined : parsed
+}
+
 /** Epoch ms when the worker entered its current `working` turn, if recorded. */
 export function readWorkingTurnStartedAt(
   db: OrchestrationDb,
