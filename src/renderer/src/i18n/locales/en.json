@@ -2584,6 +2584,87 @@
         "message": "Delete Orca account {{email}}?",
         "detail": "This permanently deletes your Orca cloud account and signs you out on every device. You can’t undo this."
       }
+    },
+    "secrets": {
+      "navTitle": "Secrets",
+      "navDescription": "Write-only encrypted API secrets scoped to allowed hostnames.",
+      "title": "Secrets",
+      "description": "Write-only encrypted API secrets scoped to allowed hostnames.",
+      "toast": {
+        "rotated": "Rotated value for \"{{name}}\".",
+        "deleted": "Deleted secret \"{{name}}\".",
+        "saved": "Saved secret \"{{name}}\".",
+        "updated": "Updated metadata for \"{{name}}\"."
+      },
+      "rotate": {
+        "title": "Rotate secret value",
+        "description": "Replace the encrypted value for {{name}}. Existing allowed hosts and header settings stay unchanged.",
+        "fieldLabel": "New secret value",
+        "placeholder": "Enter new secret value",
+        "submit": "Rotate value"
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "add": "Add secret",
+        "retry": "Retry",
+        "addFirst": "Add your first secret",
+        "edit": "Edit",
+        "rotate": "Rotate",
+        "delete": "Delete"
+      },
+      "delete": {
+        "title": "Delete secret",
+        "description": "Remove {{name}} and its encrypted ciphertext from the vault. This cannot be undone.",
+        "submit": "Delete secret"
+      },
+      "fields": {
+        "allowedHosts": "Allowed hosts",
+        "allowedHostsPlaceholder": "api.github.com, *.example.com",
+        "description": "Description",
+        "descriptionPlaceholder": "What this secret is used for",
+        "headerName": "Header name",
+        "headerScheme": "Header scheme",
+        "headerSchemePlaceholder": "Bearer (or blank)",
+        "name": "Name",
+        "namePlaceholder": "github-api-token",
+        "value": "Secret value",
+        "valuePlaceholder": "Enter secret value"
+      },
+      "errors": {
+        "hostRequired": "Enter at least one allowed hostname (for example, api.github.com).",
+        "hostRequiredShort": "Enter at least one allowed hostname."
+      },
+      "add": {
+        "title": "Add secret",
+        "description": "Saved write-only in the encrypted daemon vault. The value can never be read back.",
+        "submit": "Save secret"
+      },
+      "edit": {
+        "title": "Edit secret metadata",
+        "description": "Update scope and header settings for {{name}} without revealing the stored value.",
+        "submit": "Save changes"
+      },
+      "meta": {
+        "never": "Never",
+        "created": "Created {{date}}",
+        "lastUsed": "Last used {{date}}",
+        "uses": "Uses {{count}}"
+      },
+      "group": {
+        "title": "Encrypted vault",
+        "description": "Secrets are write-only and encrypted at rest with AES-256-GCM. Only the daemon injects them for matching HTTPS hosts."
+      },
+      "loading": "Loading secrets...",
+      "empty": "No secrets stored yet.",
+      "search": {
+        "title": "Secrets",
+        "description": "Write-only encrypted API secrets scoped to allowed hostnames.",
+        "kwSecrets": "secrets",
+        "kwVault": "vault",
+        "kwApiKey": "api key",
+        "kwToken": "token",
+        "kwCredentials": "credentials"
+      }
     }
   },
   "menu": {
@@ -23502,6 +23583,23 @@
         "switchTo": "Switch to {{agent}}",
         "pendingNextTurn": "Switches to {{agent}} for your next message",
         "failed": "Could not switch agent"
+      },
+      "secretOffer": {
+        "valueRequired": "Enter the secret value to save.",
+        "savedToast": "Saved secret \"{{name}}\" to the encrypted vault.",
+        "thisSession": "This session",
+        "statusSaved": "Saved",
+        "statusDismissed": "Dismissed",
+        "statusPending": "Approval needed",
+        "heading": "Secret request from {{caller}}",
+        "dismiss": "Dismiss",
+        "save": "Save to vault",
+        "allowedHosts": "Allowed API hosts",
+        "headerInjection": "Header injection",
+        "inputLabel": "Secret value (write-only, never posted to chat)",
+        "inputPlaceholder": "Paste secret value",
+        "savedNote": "Saved directly into the encrypted vault. The value was never added to this transcript.",
+        "dismissedNote": "Request dismissed. No secret was saved."
       }
     },
     "tab": {

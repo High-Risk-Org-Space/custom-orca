@@ -869,6 +869,16 @@ import {
 import { ReferenceFind, ReferenceList } from './references/reference-params'
 import { BrowserTarget, ExpectUrlBrowserTarget } from './rpc-param-primitives'
 import {
+  SecretsFetchParams,
+  SecretsListParams,
+  SecretsOfferActionParams,
+  SecretsOfferParams,
+  SecretsRemoveParams,
+  SecretsRotateParams,
+  SecretsSetParams,
+  SecretsUpdateMetadataParams
+} from './secrets-params'
+import {
   SessionTabsSubscribeAllParams,
   SessionTabsUnsubscribeAllParams
 } from './session-tabs/session-tabs-params'
@@ -2237,6 +2247,15 @@ export const RPC_PARAMS_BY_METHOD = {
   'runtime.clientEvents.subscribe': ClientEventsSubscribeParams,
   'runtime.clientEvents.unsubscribe': ClientEventsUnsubscribeParams,
   'runtimeEnvironment.wakeRecipeVm': RecipeVmWakeParams,
+  'secrets.fetch': SecretsFetchParams,
+  'secrets.list': SecretsListParams,
+  'secrets.offer': SecretsOfferParams,
+  'secrets.offerDismiss': SecretsOfferActionParams,
+  'secrets.offerStatus': SecretsOfferActionParams,
+  'secrets.remove': SecretsRemoveParams,
+  'secrets.rotate': SecretsRotateParams,
+  'secrets.set': SecretsSetParams,
+  'secrets.updateMetadata': SecretsUpdateMetadataParams,
   'session.readTerminalScrollback': SessionReadTerminalScrollbackParams,
   'session.tabs.activate': BotLinkActivateTab,
   'session.tabs.close': CloseTab,

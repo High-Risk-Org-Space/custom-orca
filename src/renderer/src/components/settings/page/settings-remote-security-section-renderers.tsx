@@ -1,5 +1,6 @@
 import { DeveloperPermissionsPane } from '../developer-permissions/DeveloperPermissionsPane'
 import { PrivacyPane } from '../privacy/PrivacyPane'
+import { SecretsPane } from '../secrets/SecretsPane'
 import { RuntimeEnvironmentsPane } from '../runtime-environments/catalog/RuntimeEnvironmentsPane'
 import { RuntimeServersPageProvider } from '../runtime-environments/runtime-servers-page-context'
 import { SshPane } from '../ssh/SshPane'
@@ -87,6 +88,26 @@ export function renderDeveloperPermissionsSettingsSection(
       {view.isSectionMounted('developer-permissions') ? <DeveloperPermissionsPane /> : null}
     </SettingsSection>
   ) : null
+}
+
+export function renderSecretsSettingsSection(
+  context: SettingsRenderContext,
+  t: Translate = translate
+): React.JSX.Element {
+  const { navigation, view } = context
+  return (
+    <SettingsSection
+      id="secrets"
+      title={t('settings.secrets.title', 'Secrets')}
+      description={t(
+        'settings.secrets.description',
+        'Write-only encrypted API secrets scoped to allowed hostnames.'
+      )}
+      searchEntries={navigation.getSectionSearchEntries('secrets')}
+    >
+      {view.isSectionMounted('secrets') ? <SecretsPane /> : null}
+    </SettingsSection>
+  )
 }
 
 export function renderPrivacySettingsSection(
