@@ -172,7 +172,7 @@ export function describeStop(stop: WorkerTurnStop, context: StopContext): string
     ...(leftover ? [`Left behind: ${leftover}.`] : []),
     ...(stop.reason === 'finished'
       ? [
-          'If it is idle on purpose, leave it: its later idle turns are not reported until you write to it.'
+          'If it stays idle without reporting, Orca sends bounded idle reminders (up to the configured cap) until it works, reports, or stops.'
         ]
       : []),
     ...(output

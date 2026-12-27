@@ -298,8 +298,9 @@ export function observeChatWorkerWorking(sessionId: string, deps: WorkerTurnStop
       return
     }
     for (const { dispatch } of chatWorkerDispatches(sessionId, db)) {
-      // Working again, it owes no usage-limit stall.
+      // Working again, it owes no usage-limit stall or idle reminder.
       deps.usageLimitStall?.release(dispatch.id)
+      deps.idleDispatchMonitor?.release(dispatch.id)
       observeWorker(db, { kind: 'local', dispatch }, { presence: 'working', newTurn: true }, deps)
     }
   } catch (error) {

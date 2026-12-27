@@ -3,17 +3,25 @@ import {
   ChatWorkerUsageLimitStalls,
   type UsageLimitStallTimers
 } from './chat-worker-usage-limit-stall'
+import { IdleDispatchMonitor, type IdleDispatchMonitorTimers } from './idle-dispatch-monitor'
 import type { WorkerTurnStopReportDeps } from './worker-turn-stop-report'
 
 /** The report deps this host adds: background waits read from its status rows, and its timers for
- *  held workers' usage-limit stalls. */
+ *  held workers' usage-limit stalls and idle-dispatch reminders. */
 export function hostWorkerTurnStopDeps(
   deps: () => WorkerTurnStopReportDeps
 ): Pick<
   WorkerTurnStopReportDeps,
-  'chatWaitsOnBackground' | 'backgroundStopRequestedSince' | 'usageLimitStall'
+  | 'chatWaitsOnBackground'
+  | 'backgroundStopRequestedSince'
+  | 'usageLimitStall'
+  | 'idleDispatchMonitor'
 > {
-  return { ...backgroundWaitReportDeps(), usageLimitStall: usageLimitStallTimers(deps) }
+  return {
+    ...backgroundWaitReportDeps(),
+    usageLimitStall: usageLimitStallTimers(deps),
+    idleDispatchMonitor: idleDispatchMonitorTimers(deps)
+  }
 }
 
 function unrefTimer(run: () => unknown, delayMs: number): { cancel: () => void } {
@@ -44,5 +52,26 @@ export function usageLimitStallTimers(deps: () => WorkerTurnStopReportDeps): Usa
     retire: (dispatchId) => stalls?.retire(dispatchId),
     rescanLater: () => get().rescanLater(),
     dispose: () => stalls?.dispose()
+  }
+}
+
+/** This process's idle-dispatch monitor timers; `deps` is read once, at the first arm. */
+export function idleDispatchMonitorTimers(
+  deps: () => WorkerTurnStopReportDeps
+): IdleDispatchMonitorTimers {
+  let monitor: IdleDispatchMonitor | undefined
+  const get = () =>
+    (monitor ??= new IdleDispatchMonitor({
+      ...deps(),
+      setTimer: unrefTimer,
+      now: Date.now
+    }))
+  return {
+    noteIdle: (dispatchId, info) => get().noteIdle(dispatchId, info),
+    arm: (dispatchId) => get().arm(dispatchId),
+    release: (dispatchId) => monitor?.release(dispatchId),
+    suppress: (dispatchId) => get().suppress(dispatchId),
+    unsuppress: (dispatchId) => monitor?.unsuppress(dispatchId),
+    dispose: () => monitor?.dispose()
   }
 }
