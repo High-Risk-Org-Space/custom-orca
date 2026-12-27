@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as z from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import {
   SecretOfferSchema,
   SecretOfferStatusSchema,
@@ -12,15 +13,19 @@ import { writeDurableSecureJsonFile } from '../../shared/secure-storage/secure-f
 
 const OFFERS_FILE = 'offers.json'
 
-const OfferRecordSchema = SecretOfferSchema.extend({
-  status: SecretOfferStatusSchema,
-  resolvedAt: z.number().int().nonnegative().nullable()
-})
+const OfferRecordSchema = lazyZodSchema(() =>
+  SecretOfferSchema.extend({
+    status: SecretOfferStatusSchema,
+    resolvedAt: z.number().int().nonnegative().nullable()
+  })
+)
 
-const OffersFileSchema = z.object({
-  version: z.literal(1),
-  offers: z.record(z.string(), OfferRecordSchema)
-})
+const OffersFileSchema = lazyZodSchema(() =>
+  z.object({
+    version: z.literal(1),
+    offers: z.record(z.string(), OfferRecordSchema)
+  })
+)
 
 export class SecretOfferStore {
   private readonly offersPath: string
@@ -37,7 +42,7 @@ export class SecretOfferStore {
     if (!existsSync(this.offersPath)) {
       return {}
     }
-    const raw = JSON.parse(readFileSync(this.offersPath, 'utf8')) as unknown
+    const raw: unknown = JSON.parse(readFileSync(this.offersPath, 'utf8'))
     return { ...OffersFileSchema.parse(raw).offers }
   }
 

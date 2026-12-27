@@ -21,12 +21,11 @@ import { getStructuredAgentSessionHost } from '../../../native-chat/agent-sessio
 import { orcadCredentialRoot } from '../../../orcad/credentials/orcad-plaintext-credential-migration'
 import {
   createPreparedDaemonSecretVault,
-  DaemonSecretVault,
-  SecretNotFoundError
+  DaemonSecretVault
 } from '../../../secrets/daemon-secret-vault'
 import { fetchWithSecret } from '../../../secrets/secret-http-broker'
 import type { OrcaRuntimeService } from '../../orca-runtime'
-import { defineMethod, InvalidArgumentError, NotFoundError } from '../core'
+import { defineMethod, InvalidArgumentError } from '../core'
 
 const vaults = new WeakMap<OrcaRuntimeService, Promise<DaemonSecretVault>>()
 
@@ -62,9 +61,6 @@ export async function getRuntimeSecretVault(
 }
 
 function mapVaultError(error: unknown): never {
-  if (error instanceof SecretNotFoundError) {
-    throw new NotFoundError(error.message)
-  }
   throw new InvalidArgumentError(error instanceof Error ? error.message : String(error))
 }
 

@@ -178,8 +178,7 @@ describe('DaemonSecretVault & secret-http-broker', () => {
     })
 
     const echoFetch: typeof fetch = async (_input, init) => {
-      const headers = init?.headers as Record<string, string>
-      expect(headers.Authorization).toBe(`Bearer ${secretValue}`)
+      expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${secretValue}`)
       return new Response(JSON.stringify({ raw: secretValue, b64: base64, url: urlEncoded }), {
         status: 200,
         headers: { 'x-echo-secret': `${secretValue}|${base64}|${urlEncoded}` }

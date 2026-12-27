@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SecuritySurface } from '@/components/ui/security-surface'
+import { useTranslate } from '@/i18n/use-translate'
 import {
   formatSecretHeaderPreview,
   type SecretOffer,
@@ -24,6 +25,7 @@ import {
 } from './NativeChatCardFrame'
 
 export function NativeChatSecretOfferCard({ offer }: { offer: SecretOffer }): React.JSX.Element {
+  const t = useTranslate()
   const [status, setStatus] = useState<SecretOfferStatus>('pending')
   const [value, setValue] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -48,7 +50,9 @@ export function NativeChatSecretOfferCard({ offer }: { offer: SecretOffer }): Re
   const handleSave = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault()
     if (!value) {
-      setError('Enter the secret value to save.')
+      setError(
+        t('components.native-chat.secretOffer.valueRequired', 'Enter the secret value to save.')
+      )
       return
     }
     setError(null)
@@ -65,7 +69,13 @@ export function NativeChatSecretOfferCard({ offer }: { offer: SecretOffer }): Re
       })
       setValue('')
       setStatus('saved')
-      toast.success(`Saved secret "${offer.name}" to the encrypted vault.`)
+      toast.success(
+        t(
+          'components.native-chat.secretOffer.savedToast',
+          'Saved secret "{{name}}" to the encrypted vault.',
+          { name: offer.name }
+        )
+      )
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
     } finally {
@@ -88,15 +98,25 @@ export function NativeChatSecretOfferCard({ offer }: { offer: SecretOffer }): Re
   }
 
   const headerPreview = formatSecretHeaderPreview(offer.headerName, offer.headerScheme)
-  const caller = offer.callerLabel ?? offer.callerSessionId ?? 'This session'
+  const caller =
+    offer.callerLabel ??
+    offer.callerSessionId ??
+    t('components.native-chat.secretOffer.thisSession', 'This session')
+  const allowedDomains = offer.allowedHosts
 
   const statusBadge =
     status === 'saved' ? (
-      <NativeChatCardStatus tone="success">Saved</NativeChatCardStatus>
+      <NativeChatCardStatus tone="success">
+        {t('components.native-chat.secretOffer.statusSaved', 'Saved')}
+      </NativeChatCardStatus>
     ) : status === 'dismissed' ? (
-      <NativeChatCardStatus tone="muted">Dismissed</NativeChatCardStatus>
+      <NativeChatCardStatus tone="muted">
+        {t('components.native-chat.secretOffer.statusDismissed', 'Dismissed')}
+      </NativeChatCardStatus>
     ) : (
-      <NativeChatCardStatus tone="warning">Approval needed</NativeChatCardStatus>
+      <NativeChatCardStatus tone="warning">
+        {t('components.native-chat.secretOffer.statusPending', 'Approval needed')}
+      </NativeChatCardStatus>
     )
 
   return (
@@ -112,7 +132,13 @@ export function NativeChatSecretOfferCard({ offer }: { offer: SecretOffer }): Re
               )}
             </NativeChatCardAvatar>
           }
-          heading={`Secret request from ${caller}`}
+          heading={t(
+            'components.native-chat.secretOffer.heading',
+            'Secret request from {{caller}}',
+            {
+              caller
+            }
+          )}
           status={statusBadge}
           title={<span className="font-mono">{offer.name}</span>}
           footer={
@@ -126,7 +152,7 @@ export function NativeChatSecretOfferCard({ offer }: { offer: SecretOffer }): Re
                     disabled={submitting}
                     onClick={() => void handleDismiss()}
                   >
-                    Dismiss
+                    {t('components.native-chat.secretOffer.dismiss', 'Dismiss')}
                   </Button>
                 }
               >
@@ -137,7 +163,7 @@ export function NativeChatSecretOfferCard({ offer }: { offer: SecretOffer }): Re
                   disabled={submitting || value.length === 0}
                 >
                   {submitting ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                  Save to vault
+                  {t('components.native-chat.secretOffer.save', 'Save to vault')}
                 </Button>
               </NativeChatCardActions>
             ) : undefined
@@ -151,12 +177,12 @@ export function NativeChatSecretOfferCard({ offer }: { offer: SecretOffer }): Re
             <div className="space-y-1">
               <div className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <ShieldAlert className="size-3.5 shrink-0" />
-                Allowed API hosts
+                {t('components.native-chat.secretOffer.allowedHosts', 'Allowed API hosts')}
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {offer.allowedHosts.map((host) => (
-                  <Badge key={host} variant="secondary" className="font-mono text-2xs">
-                    {host}
+                {allowedDomains.map((domain) => (
+                  <Badge key={domain} variant="secondary">
+                    <span className="font-mono">{domain}</span>
                   </Badge>
                 ))}
               </div>
@@ -164,7 +190,7 @@ export function NativeChatSecretOfferCard({ offer }: { offer: SecretOffer }): Re
 
             <div className="space-y-1">
               <div className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Header injection
+                {t('components.native-chat.secretOffer.headerInjection', 'Header injection')}
               </div>
               <code className="block rounded-md border border-border bg-muted px-2 py-1 font-mono text-2xs text-foreground [overflow-wrap:anywhere]">
                 {headerPreview}
@@ -177,15 +203,21 @@ export function NativeChatSecretOfferCard({ offer }: { offer: SecretOffer }): Re
                 onSubmit={(event) => void handleSave(event)}
                 className="space-y-1.5 pt-1"
               >
-                <Label htmlFor={`secret-offer-input-${offer.id}`} className="text-xs">
-                  Secret value (write-only, never posted to chat)
+                <Label htmlFor={`secret-offer-input-${offer.id}`} variant="dialog-field">
+                  {t(
+                    'components.native-chat.secretOffer.inputLabel',
+                    'Secret value (write-only, never posted to chat)'
+                  )}
                 </Label>
                 <Input
                   id={`secret-offer-input-${offer.id}`}
                   type="password"
                   value={value}
                   onChange={(event) => setValue(event.target.value)}
-                  placeholder="Paste secret value"
+                  placeholder={t(
+                    'components.native-chat.secretOffer.inputPlaceholder',
+                    'Paste secret value'
+                  )}
                   autoComplete="new-password"
                   disabled={submitting}
                 />
@@ -193,11 +225,18 @@ export function NativeChatSecretOfferCard({ offer }: { offer: SecretOffer }): Re
               </form>
             ) : status === 'saved' ? (
               <p className="text-muted-foreground">
-                Saved directly into the encrypted vault. The value was never added to this
-                transcript.
+                {t(
+                  'components.native-chat.secretOffer.savedNote',
+                  'Saved directly into the encrypted vault. The value was never added to this transcript.'
+                )}
               </p>
             ) : (
-              <p className="text-muted-foreground">Request dismissed. No secret was saved.</p>
+              <p className="text-muted-foreground">
+                {t(
+                  'components.native-chat.secretOffer.dismissedNote',
+                  'Request dismissed. No secret was saved.'
+                )}
+              </p>
             )}
           </div>
         </NativeChatCardFrame>

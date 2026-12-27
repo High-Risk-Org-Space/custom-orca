@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import * as z from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import {
   AllowedHostsSchema,
   DEFAULT_SECRET_HEADER_NAME,
@@ -25,10 +26,12 @@ import { SecretOfferStore } from './secret-offer-store'
 const METADATA_FILE = 'metadata.json'
 const CIPHERTEXT_DIR = 'ciphertexts'
 
-const MetadataFileSchema = z.object({
-  version: z.literal(1),
-  secrets: z.record(z.string(), SecretMetadataSchema)
-})
+const MetadataFileSchema = lazyZodSchema(() =>
+  z.object({
+    version: z.literal(1),
+    secrets: z.record(z.string(), SecretMetadataSchema)
+  })
+)
 
 export type SetSecretInput = {
   name: string
@@ -97,7 +100,7 @@ export class DaemonSecretVault {
     if (!existsSync(this.metadataPath)) {
       return {}
     }
-    const raw = JSON.parse(readFileSync(this.metadataPath, 'utf8')) as unknown
+    const raw: unknown = JSON.parse(readFileSync(this.metadataPath, 'utf8'))
     return { ...MetadataFileSchema.parse(raw).secrets }
   }
 
