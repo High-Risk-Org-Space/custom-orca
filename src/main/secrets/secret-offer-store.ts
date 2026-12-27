@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as z from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
@@ -9,7 +8,7 @@ import {
   type SecretOfferRecord,
   type SecretOfferStatus
 } from '../../shared/secrets/secret-vault-contract'
-import { writeDurableSecureJsonFile } from '../../shared/secure-storage/secure-file'
+import { readOptionalFile, writePrivateFileAtomic } from './secret-vault-files'
 
 const OFFERS_FILE = 'offers.json'
 
@@ -29,34 +28,29 @@ const OffersFileSchema = lazyZodSchema(() =>
 
 export class SecretOfferStore {
   private readonly offersPath: string
-  private readonly ensureDir: () => void
   private readonly now: () => number
 
-  constructor(options: { vaultDir: string; ensureDir: () => void; now: () => number }) {
+  constructor(options: { vaultDir: string; now: () => number }) {
     this.offersPath = join(options.vaultDir, OFFERS_FILE)
-    this.ensureDir = options.ensureDir
     this.now = options.now
   }
 
-  private readOffersMap(): Record<string, SecretOfferRecord> {
-    if (!existsSync(this.offersPath)) {
+  private async readOffersMap(): Promise<Record<string, SecretOfferRecord>> {
+    const buffer = await readOptionalFile(this.offersPath)
+    if (!buffer) {
       return {}
     }
-    const raw: unknown = JSON.parse(readFileSync(this.offersPath, 'utf8'))
+    const raw: unknown = JSON.parse(buffer.toString('utf8'))
     return { ...OffersFileSchema.parse(raw).offers }
   }
 
-  private writeOffersMap(offers: Record<string, SecretOfferRecord>): void {
-    this.ensureDir()
-    writeDurableSecureJsonFile(this.offersPath, {
-      version: 1,
-      offers
-    })
+  private async writeOffersMap(offers: Record<string, SecretOfferRecord>): Promise<void> {
+    await writePrivateFileAtomic(this.offersPath, JSON.stringify({ version: 1, offers }, null, 2))
   }
 
-  record(offer: SecretOffer): SecretOfferRecord {
+  async record(offer: SecretOffer): Promise<SecretOfferRecord> {
     const validated = SecretOfferSchema.parse(offer)
-    const offers = this.readOffersMap()
+    const offers = await this.readOffersMap()
     const existing = offers[validated.id]
     if (existing) {
       return existing
@@ -67,19 +61,20 @@ export class SecretOfferStore {
       resolvedAt: null
     }
     offers[validated.id] = record
-    this.writeOffersMap(offers)
+    await this.writeOffersMap(offers)
     return record
   }
 
-  status(offerId: string): SecretOfferStatus | null {
-    return this.readOffersMap()[offerId]?.status ?? null
+  async status(offerId: string): Promise<SecretOfferStatus | null> {
+    const offers = await this.readOffersMap()
+    return offers[offerId]?.status ?? null
   }
 
-  resolve(
+  async resolve(
     offerId: string,
     status: Exclude<SecretOfferStatus, 'pending'>
-  ): SecretOfferRecord | null {
-    const offers = this.readOffersMap()
+  ): Promise<SecretOfferRecord | null> {
+    const offers = await this.readOffersMap()
     const existing = offers[offerId]
     if (!existing) {
       return null
@@ -90,7 +85,7 @@ export class SecretOfferStore {
       resolvedAt: this.now()
     }
     offers[offerId] = next
-    this.writeOffersMap(offers)
+    await this.writeOffersMap(offers)
     return next
   }
 }

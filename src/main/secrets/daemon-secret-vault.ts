@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
 import { join, resolve, sep } from 'node:path'
 import * as z from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
@@ -15,16 +15,23 @@ import {
   type SecretOfferRecord,
   type SecretOfferStatus
 } from '../../shared/secrets/secret-vault-contract'
-import {
-  writeDurableSecureJsonFile,
-  writeSecureFile
-} from '../../shared/secure-storage/secure-file'
 import type { SecretStore } from '../../shared/secure-storage/secret-store'
-import { createOrcadSecretStore } from '../orcad/credentials/orcad-secret-store'
+import {
+  ORCAD_MASTER_KEY_BYTES,
+  openOrcadSecret,
+  sealOrcadSecret
+} from '../orcad/credentials/orcad-secret-sealing'
 import { SecretOfferStore } from './secret-offer-store'
+import {
+  ensurePrivateDirectory,
+  readOptionalFile,
+  unlinkIfExists,
+  writePrivateFileAtomic
+} from './secret-vault-files'
 
 const METADATA_FILE = 'metadata.json'
 const CIPHERTEXT_DIR = 'ciphertexts'
+const KEY_FILE = 'vault.key'
 
 const MetadataFileSchema = lazyZodSchema(() =>
   z.object({
@@ -73,18 +80,8 @@ export class DaemonSecretVault {
     this.now = options.now ?? (() => Date.now())
     this.offers = new SecretOfferStore({
       vaultDir: this.vaultDir,
-      ensureDir: () => this.ensureDirs(),
       now: this.now
     })
-  }
-
-  private ensureDirs(): void {
-    mkdirSync(this.vaultDir, { recursive: true, mode: 0o700 })
-    mkdirSync(this.ciphertextDir, { recursive: true, mode: 0o700 })
-    if (process.platform !== 'win32') {
-      chmodSync(this.vaultDir, 0o700)
-      chmodSync(this.ciphertextDir, 0o700)
-    }
   }
 
   private ciphertextPathFor(name: string): string {
@@ -96,20 +93,24 @@ export class DaemonSecretVault {
     return target
   }
 
-  private readMetadataMap(): Record<string, SecretMetadata> {
-    if (!existsSync(this.metadataPath)) {
+  private async readMetadataMap(): Promise<Record<string, SecretMetadata>> {
+    const buffer = await readOptionalFile(this.metadataPath)
+    if (!buffer) {
       return {}
     }
-    const raw: unknown = JSON.parse(readFileSync(this.metadataPath, 'utf8'))
+    const raw: unknown = JSON.parse(buffer.toString('utf8'))
     return { ...MetadataFileSchema.parse(raw).secrets }
   }
 
-  private writeMetadataMap(secrets: Record<string, SecretMetadata>): void {
-    this.ensureDirs()
-    writeDurableSecureJsonFile(this.metadataPath, { version: 1, secrets })
+  private async writeMetadataMap(secrets: Record<string, SecretMetadata>): Promise<void> {
+    await ensurePrivateDirectory(this.vaultDir)
+    await writePrivateFileAtomic(
+      this.metadataPath,
+      JSON.stringify({ version: 1, secrets }, null, 2)
+    )
   }
 
-  private sealAndWriteValue(name: string, value: string): void {
+  private async sealAndWriteValue(name: string, value: string): Promise<void> {
     if (value.length === 0) {
       throw new Error('Secret value cannot be empty.')
     }
@@ -119,30 +120,32 @@ export class DaemonSecretVault {
       )
     }
     const sealed = this.secretStore.encryptString(value)
-    this.ensureDirs()
-    writeSecureFile(this.ciphertextPathFor(name), sealed, { durable: true })
+    await ensurePrivateDirectory(this.vaultDir)
+    await ensurePrivateDirectory(this.ciphertextDir)
+    await writePrivateFileAtomic(this.ciphertextPathFor(name), sealed)
   }
 
-  private readAndOpenValue(name: string): string {
-    const filePath = this.ciphertextPathFor(name)
-    if (!existsSync(filePath)) {
+  private async readAndOpenValue(name: string): Promise<string> {
+    const sealed = await readOptionalFile(this.ciphertextPathFor(name))
+    if (!sealed) {
       throw new SecretNotFoundError(name)
     }
-    return this.secretStore.decryptString(readFileSync(filePath))
+    return this.secretStore.decryptString(sealed)
   }
 
-  list(): SecretMetadata[] {
-    return Object.values(this.readMetadataMap())
+  async list(): Promise<SecretMetadata[]> {
+    const secrets = await this.readMetadataMap()
+    return Object.values(secrets)
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((entry) => ({ ...entry, allowedHosts: [...entry.allowedHosts] }))
   }
 
-  getMetadata(name: string): SecretMetadata | null {
-    const entry = this.readMetadataMap()[SecretNameSchema.parse(name)]
+  async getMetadata(name: string): Promise<SecretMetadata | null> {
+    const entry = (await this.readMetadataMap())[SecretNameSchema.parse(name)]
     return entry ? { ...entry, allowedHosts: [...entry.allowedHosts] } : null
   }
 
-  set(input: SetSecretInput): SecretMetadata {
+  async set(input: SetSecretInput): Promise<SecretMetadata> {
     const name = SecretNameSchema.parse(input.name)
     const allowedHosts = AllowedHostsSchema.parse(input.allowedHosts)
     const headerName = HeaderNameSchema.parse(input.headerName ?? DEFAULT_SECRET_HEADER_NAME)
@@ -151,9 +154,9 @@ export class DaemonSecretVault {
     )
     const description = (input.description ?? '').trim().slice(0, 1000)
 
-    this.sealAndWriteValue(name, input.value)
+    await this.sealAndWriteValue(name, input.value)
 
-    const secrets = this.readMetadataMap()
+    const secrets = await this.readMetadataMap()
     const existing = secrets[name]
     const timestamp = this.now()
     const metadata: SecretMetadata = {
@@ -168,13 +171,13 @@ export class DaemonSecretVault {
       useCount: existing?.useCount ?? 0
     }
     secrets[name] = metadata
-    this.writeMetadataMap(secrets)
+    await this.writeMetadataMap(secrets)
     return { ...metadata, allowedHosts: [...metadata.allowedHosts] }
   }
 
-  updateMetadata(input: UpdateSecretMetadataInput): SecretMetadata {
+  async updateMetadata(input: UpdateSecretMetadataInput): Promise<SecretMetadata> {
     const name = SecretNameSchema.parse(input.name)
-    const secrets = this.readMetadataMap()
+    const secrets = await this.readMetadataMap()
     const existing = secrets[name]
     if (!existing) {
       throw new SecretNotFoundError(name)
@@ -200,53 +203,49 @@ export class DaemonSecretVault {
       updatedAt: this.now()
     }
     secrets[name] = next
-    this.writeMetadataMap(secrets)
+    await this.writeMetadataMap(secrets)
     return { ...next, allowedHosts: [...next.allowedHosts] }
   }
 
-  rotateValue(name: string, value: string): SecretMetadata {
+  async rotateValue(name: string, value: string): Promise<SecretMetadata> {
     const validated = SecretNameSchema.parse(name)
-    const secrets = this.readMetadataMap()
+    const secrets = await this.readMetadataMap()
     const existing = secrets[validated]
     if (!existing) {
       throw new SecretNotFoundError(validated)
     }
-    this.sealAndWriteValue(validated, value)
+    await this.sealAndWriteValue(validated, value)
     const next: SecretMetadata = { ...existing, updatedAt: this.now() }
     secrets[validated] = next
-    this.writeMetadataMap(secrets)
+    await this.writeMetadataMap(secrets)
     return { ...next, allowedHosts: [...next.allowedHosts] }
   }
 
-  remove(name: string): boolean {
+  async remove(name: string): Promise<boolean> {
     const validated = SecretNameSchema.parse(name)
-    const secrets = this.readMetadataMap()
+    const secrets = await this.readMetadataMap()
     const hadMetadata = validated in secrets
     if (hadMetadata) {
       delete secrets[validated]
-      this.writeMetadataMap(secrets)
+      await this.writeMetadataMap(secrets)
     }
-    const filePath = this.ciphertextPathFor(validated)
-    if (existsSync(filePath)) {
-      unlinkSync(filePath)
-      return true
-    }
-    return hadMetadata
+    const hadFile = await unlinkIfExists(this.ciphertextPathFor(validated))
+    return hadMetadata || hadFile
   }
 
-  recordOffer(offer: SecretOffer): SecretOfferRecord {
+  recordOffer(offer: SecretOffer): Promise<SecretOfferRecord> {
     return this.offers.record(offer)
   }
 
-  getOfferStatus(offerId: string): SecretOfferStatus | null {
+  getOfferStatus(offerId: string): Promise<SecretOfferStatus | null> {
     return this.offers.status(offerId)
   }
 
-  markOfferSaved(offerId: string): SecretOfferRecord | null {
+  markOfferSaved(offerId: string): Promise<SecretOfferRecord | null> {
     return this.offers.resolve(offerId, 'saved')
   }
 
-  dismissOffer(offerId: string): SecretOfferRecord | null {
+  dismissOffer(offerId: string): Promise<SecretOfferRecord | null> {
     return this.offers.resolve(offerId, 'dismissed')
   }
 
@@ -256,30 +255,30 @@ export class DaemonSecretVault {
     fn: (secret: { metadata: SecretMetadata; value: string }) => Promise<T>
   ): Promise<T> {
     const validated = SecretNameSchema.parse(name)
-    const metadata = this.readMetadataMap()[validated]
+    const metadata = (await this.readMetadataMap())[validated]
     if (!metadata) {
       throw new SecretNotFoundError(validated)
     }
-    const value = this.readAndOpenValue(validated)
+    const value = await this.readAndOpenValue(validated)
     const result = await fn({
       metadata: { ...metadata, allowedHosts: [...metadata.allowedHosts] },
       value
     })
-    const latest = this.readMetadataMap()
+    const latest = await this.readMetadataMap()
     const current = latest[validated]
     if (current) {
       latest[validated] = { ...current, lastUsedAt: this.now(), useCount: current.useCount + 1 }
-      this.writeMetadataMap(latest)
+      await this.writeMetadataMap(latest)
     }
     return result
   }
 
   /** Internal broker hook only: used to scrub any leaked secret values from responses/errors. */
-  allSecretValuesForRedaction(): string[] {
+  async allSecretValuesForRedaction(): Promise<string[]> {
     const values: string[] = []
-    for (const name of Object.keys(this.readMetadataMap())) {
+    for (const name of Object.keys(await this.readMetadataMap())) {
       try {
-        values.push(this.readAndOpenValue(name))
+        values.push(await this.readAndOpenValue(name))
       } catch {
         // Skip unreadable entries during redaction rather than failing unrelated requests.
       }
@@ -288,20 +287,28 @@ export class DaemonSecretVault {
   }
 }
 
+async function loadOrCreateVaultKey(keyDir: string): Promise<Buffer> {
+  const keyPath = join(keyDir, KEY_FILE)
+  const existing = await readOptionalFile(keyPath)
+  if (existing && existing.length === ORCAD_MASTER_KEY_BYTES) {
+    return existing
+  }
+  const key = randomBytes(ORCAD_MASTER_KEY_BYTES)
+  await writePrivateFileAtomic(keyPath, key)
+  return key
+}
+
 export async function createPreparedDaemonSecretVault(options: {
   vaultDir: string
   keyDir?: string
   userDataPath?: string
 }): Promise<DaemonSecretVault> {
-  const secretStore = createOrcadSecretStore()
-  const ready = await secretStore.prepare({
-    keyDir: options.keyDir ?? options.vaultDir,
-    userDataPath: options.userDataPath
-  })
-  if (!ready) {
-    throw new Error(
-      secretStore.describeProtectionGap() ?? 'Failed to initialize daemon secret vault key.'
-    )
+  const key = await loadOrCreateVaultKey(options.keyDir ?? options.vaultDir)
+  const secretStore: SecretStore = {
+    isEncryptionAvailable: () => true,
+    encryptString: (plainText) => sealOrcadSecret(key, plainText),
+    decryptString: (cipher) => openOrcadSecret(key, cipher),
+    describeProtectionGap: () => null
   }
   return new DaemonSecretVault({ vaultDir: options.vaultDir, secretStore })
 }

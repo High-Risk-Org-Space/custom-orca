@@ -55,7 +55,7 @@ describe('DaemonSecretVault & secret-http-broker', () => {
       now: () => 1_700_000_000_000
     })
 
-    const saved = vault.set({
+    const saved = await vault.set({
       name: 'stripe-api',
       value: secretValue,
       allowedHosts: ['api.stripe.com'],
@@ -87,7 +87,7 @@ describe('DaemonSecretVault & secret-http-broker', () => {
     ).rejects.toThrow()
   })
 
-  it('never includes secret values in metadata listing', () => {
+  it('never includes secret values in metadata listing', async () => {
     const vaultDir = makeTempDir()
     const secretValue = 'ghp_NeverLeakThisTokenValue987654321'
     const vault = new DaemonSecretVault({
@@ -95,14 +95,14 @@ describe('DaemonSecretVault & secret-http-broker', () => {
       secretStore: makeTestSecretStore(randomBytes(32))
     })
 
-    vault.set({
+    await vault.set({
       name: 'github-token',
       value: secretValue,
       allowedHosts: ['api.github.com'],
       description: 'GitHub REST API'
     })
 
-    const listJson = JSON.stringify(vault.list())
+    const listJson = JSON.stringify(await vault.list())
     expect(listJson).toContain('github-token')
     expect(listJson).toContain('api.github.com')
     expect(listJson).toContain('GitHub REST API')
@@ -129,7 +129,7 @@ describe('DaemonSecretVault & secret-http-broker', () => {
       vaultDir: makeTempDir(),
       secretStore: makeTestSecretStore(randomBytes(32))
     })
-    vault.set({
+    await vault.set({
       name: 'scoped-api',
       value: 'tok_redirect_guard',
       allowedHosts: ['api.allowed.example']
@@ -171,7 +171,7 @@ describe('DaemonSecretVault & secret-http-broker', () => {
       secretStore: makeTestSecretStore(randomBytes(32)),
       now: () => 1_700_000_001_000
     })
-    vault.set({
+    await vault.set({
       name: 'echo-api',
       value: secretValue,
       allowedHosts: ['api.echo.example']
@@ -201,7 +201,7 @@ describe('DaemonSecretVault & secret-http-broker', () => {
     expect(response.headers['x-echo-secret']).not.toContain(base64)
     expect(response.headers['x-echo-secret']).not.toContain(urlEncoded)
 
-    const meta = vault.getMetadata('echo-api')
+    const meta = await vault.getMetadata('echo-api')
     expect(meta?.useCount).toBe(1)
     expect(meta?.lastUsedAt).toBe(1_700_000_001_000)
 
@@ -217,7 +217,7 @@ describe('DaemonSecretVault & secret-http-broker', () => {
     ).rejects.toThrow(/\[REDACTED\]/)
   })
 
-  it('validates offer payload and preserves visible whitelist, description, and header metadata', () => {
+  it('validates offer payload and preserves visible whitelist, description, and header metadata', async () => {
     const offer = SecretOfferSchema.parse({
       id: 'secret-offer:123',
       name: 'openai-key',
@@ -244,9 +244,9 @@ describe('DaemonSecretVault & secret-http-broker', () => {
       vaultDir: makeTempDir(),
       secretStore: makeTestSecretStore(randomBytes(32))
     })
-    vault.recordOffer(offer)
-    expect(vault.getOfferStatus(offer.id)).toBe('pending')
-    vault.markOfferSaved(offer.id)
-    expect(vault.getOfferStatus(offer.id)).toBe('saved')
+    await vault.recordOffer(offer)
+    expect(await vault.getOfferStatus(offer.id)).toBe('pending')
+    await vault.markOfferSaved(offer.id)
+    expect(await vault.getOfferStatus(offer.id)).toBe('saved')
   })
 })

@@ -52,7 +52,7 @@ export async function fetchWithSecret(
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS
 
   return vault.withSecretValue(request.name, async ({ metadata, value }) => {
-    const redactionValues = new Set<string>([value, ...vault.allSecretValuesForRedaction()])
+    const redactionValues = new Set<string>([value, ...(await vault.allSecretValuesForRedaction())])
     const secrets = [...redactionValues]
 
     let currentUrl = validateSecretTargetUrl(request.url, metadata.allowedHosts, {

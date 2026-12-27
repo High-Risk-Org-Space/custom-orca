@@ -70,7 +70,7 @@ export const SECRET_METHODS = [
     params: SecretsListParams,
     handler: async (_params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
-      return { secrets: vault.list() }
+      return { secrets: await vault.list() }
     }
   }),
 
@@ -80,7 +80,7 @@ export const SECRET_METHODS = [
     handler: async (params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
       try {
-        const secret = vault.set({
+        const secret = await vault.set({
           name: params.name,
           value: params.value,
           allowedHosts: params.allowedHosts,
@@ -89,7 +89,7 @@ export const SECRET_METHODS = [
           headerScheme: params.headerScheme
         })
         if (params.offerId) {
-          vault.markOfferSaved(params.offerId)
+          await vault.markOfferSaved(params.offerId)
         }
         return { secret }
       } catch (error) {
@@ -105,7 +105,7 @@ export const SECRET_METHODS = [
       const vault = await getRuntimeSecretVault(runtime)
       try {
         return {
-          secret: vault.updateMetadata({
+          secret: await vault.updateMetadata({
             name: params.name,
             allowedHosts: params.allowedHosts,
             description: params.description,
@@ -125,7 +125,7 @@ export const SECRET_METHODS = [
     handler: async (params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
       try {
-        return { secret: vault.rotateValue(params.name, params.value) }
+        return { secret: await vault.rotateValue(params.name, params.value) }
       } catch (error) {
         mapVaultError(error)
       }
@@ -138,7 +138,7 @@ export const SECRET_METHODS = [
     handler: async (params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
       try {
-        return { removed: vault.remove(params.name) }
+        return { removed: await vault.remove(params.name) }
       } catch (error) {
         mapVaultError(error)
       }
@@ -180,7 +180,7 @@ export const SECRET_METHODS = [
         ...(params.callerLabel ? { callerLabel: params.callerLabel } : {}),
         createdAt: Date.now()
       }
-      vault.recordOffer(offer)
+      await vault.recordOffer(offer)
       let shown = false
       if (params.callerSessionId) {
         try {
@@ -210,7 +210,7 @@ export const SECRET_METHODS = [
     params: SecretsOfferActionParams,
     handler: async (params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
-      return { status: vault.getOfferStatus(params.offerId) }
+      return { status: await vault.getOfferStatus(params.offerId) }
     }
   }),
 
@@ -219,7 +219,7 @@ export const SECRET_METHODS = [
     params: SecretsOfferActionParams,
     handler: async (params, { runtime }) => {
       const vault = await getRuntimeSecretVault(runtime)
-      const record = vault.dismissOffer(params.offerId)
+      const record = await vault.dismissOffer(params.offerId)
       return { status: record?.status ?? null }
     }
   })
