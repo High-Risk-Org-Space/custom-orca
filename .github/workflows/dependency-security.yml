@@ -30,6 +30,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
+          retention-days: 14
           name: dependency-security-javascript
           path: tmp/dependency-security/*.json
           if-no-files-found: error
@@ -65,6 +66,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
+          retention-days: 14
           name: dependency-security-rust
           path: tmp/dependency-security/*.log
           if-no-files-found: error

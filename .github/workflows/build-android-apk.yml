@@ -111,4 +111,4 @@ jobs:
             out/apk/*.apk
             out/apk/SHA256SUMS.txt
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 3
