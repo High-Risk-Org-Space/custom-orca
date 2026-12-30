@@ -116,4 +116,4 @@ jobs:
             out/dist/${{ env.ARCHIVE }}
             out/dist/SHA256SUMS.txt
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 3
