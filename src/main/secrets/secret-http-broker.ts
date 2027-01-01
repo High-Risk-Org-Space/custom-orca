@@ -55,14 +55,14 @@ export async function fetchWithSecret(
     const redactionValues = new Set<string>([value, ...(await vault.allSecretValuesForRedaction())])
     const secrets = [...redactionValues]
 
-    let currentUrl = validateSecretTargetUrl(request.url, metadata.allowedHosts, {
-      allowLoopbackHttp: options.allowLoopbackHttp
-    })
     let method = (request.method ?? 'GET').toUpperCase()
     let body = method === 'GET' || method === 'HEAD' ? undefined : request.body
     const baseHeaders = headersWithoutTarget(request.headers, metadata.headerName)
 
     try {
+      let currentUrl = validateSecretTargetUrl(request.url, metadata.allowedHosts, {
+        allowLoopbackHttp: options.allowLoopbackHttp
+      })
       for (let hop = 0; hop <= maxRedirects; hop += 1) {
         const headers: Record<string, string> = {
           ...baseHeaders,

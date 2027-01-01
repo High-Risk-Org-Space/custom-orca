@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -15,6 +15,7 @@ import type { SecretStore } from '../../shared/secure-storage/secret-store'
 import { openOrcadSecret, sealOrcadSecret } from '../orcad/credentials/orcad-secret-sealing'
 import { DaemonSecretVault } from './daemon-secret-vault'
 import { fetchWithSecret } from './secret-http-broker'
+import { writePrivateFileAtomic } from './secret-vault-files'
 
 function makeTestSecretStore(key: Buffer): SecretStore {
   return {
@@ -248,5 +249,118 @@ describe('DaemonSecretVault & secret-http-broker', () => {
     expect(await vault.getOfferStatus(offer.id)).toBe('pending')
     await vault.markOfferSaved(offer.id)
     expect(await vault.getOfferStatus(offer.id)).toBe('saved')
+  })
+
+  it('redacts secret values from initial target URL validation errors', async () => {
+    const secretValue = 'sk_initial_url_leak_guard_99'
+    const vault = new DaemonSecretVault({
+      vaultDir: makeTempDir(),
+      secretStore: makeTestSecretStore(randomBytes(32))
+    })
+    await vault.set({
+      name: 'url-guard-api',
+      value: secretValue,
+      allowedHosts: ['api.allowed.example']
+    })
+
+    const fakeFetch: typeof fetch = async () => {
+      throw new Error('fetch should not be called for invalid initial URL')
+    }
+
+    let caughtMessage = ''
+    try {
+      await fetchWithSecret(
+        vault,
+        { name: 'url-guard-api', url: `not-a-url/${secretValue}` },
+        { fetchImpl: fakeFetch }
+      )
+    } catch (error) {
+      caughtMessage = error instanceof Error ? error.message : String(error)
+    }
+    expect(caughtMessage).toContain('[REDACTED]')
+    expect(caughtMessage).not.toContain(secretValue)
+  })
+
+  it('follows allowed redirects, downgrades 302 POST to GET without body, and enforces maxRedirects', async () => {
+    const secretValue = 'tok_redirect_allowed_42'
+    const vault = new DaemonSecretVault({
+      vaultDir: makeTempDir(),
+      secretStore: makeTestSecretStore(randomBytes(32))
+    })
+    await vault.set({
+      name: 'redirect-api',
+      value: secretValue,
+      allowedHosts: ['api.allowed.example', 'cdn.allowed.example']
+    })
+
+    const calls: { url: string; method: string; body: unknown; auth: string | null }[] = []
+    const redirectFetch: typeof fetch = async (input, init) => {
+      calls.push({
+        url: String(input),
+        method: init?.method ?? 'GET',
+        body: init?.body,
+        auth: new Headers(init?.headers).get('authorization')
+      })
+      if (calls.length === 1) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: 'https://cdn.allowed.example/final' }
+        })
+      }
+      return new Response('ok', { status: 200 })
+    }
+
+    const res = await fetchWithSecret(
+      vault,
+      {
+        name: 'redirect-api',
+        url: 'https://api.allowed.example/start',
+        method: 'POST',
+        body: '{"hello":"world"}'
+      },
+      { fetchImpl: redirectFetch, maxRedirects: 1 }
+    )
+    expect(res.status).toBe(200)
+    expect(res.body).toBe('ok')
+    expect(calls).toEqual([
+      {
+        url: 'https://api.allowed.example/start',
+        method: 'POST',
+        body: '{"hello":"world"}',
+        auth: `Bearer ${secretValue}`
+      },
+      {
+        url: 'https://cdn.allowed.example/final',
+        method: 'GET',
+        body: undefined,
+        auth: `Bearer ${secretValue}`
+      }
+    ])
+
+    let hopCount = 0
+    const loopFetch: typeof fetch = async () => {
+      hopCount += 1
+      return new Response(null, {
+        status: 302,
+        headers: { location: 'https://api.allowed.example/loop' }
+      })
+    }
+    await expect(
+      fetchWithSecret(
+        vault,
+        { name: 'redirect-api', url: 'https://api.allowed.example/loop' },
+        { fetchImpl: loopFetch, maxRedirects: 1 }
+      )
+    ).rejects.toThrow(/Exceeded maximum redirects \(1\)/)
+    expect(hopCount).toBe(2)
+  })
+
+  it('removes temporary files when atomic write fails during rename', async () => {
+    const dir = makeTempDir()
+    const targetDir = join(dir, 'existing-dir')
+    mkdirSync(targetDir)
+
+    await expect(writePrivateFileAtomic(targetDir, 'secret-payload')).rejects.toThrow()
+    expect(readdirSync(dir)).toEqual(['existing-dir'])
   })
 })

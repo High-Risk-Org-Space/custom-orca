@@ -16,17 +16,22 @@ export async function writePrivateFileAtomic(
   const dir = dirname(filePath)
   await ensurePrivateDirectory(dir)
   const tempPath = `${filePath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`
-  const handle = await open(tempPath, 'w', 0o600)
   try {
-    await handle.writeFile(data)
-    await handle.sync()
-  } finally {
-    await handle.close()
+    const handle = await open(tempPath, 'w', 0o600)
+    try {
+      await handle.writeFile(data)
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
+    if (process.platform !== 'win32') {
+      await chmod(tempPath, 0o600)
+    }
+    await rename(tempPath, filePath)
+  } catch (error) {
+    await unlinkIfExists(tempPath).catch(() => false)
+    throw error
   }
-  if (process.platform !== 'win32') {
-    await chmod(tempPath, 0o600)
-  }
-  await rename(tempPath, filePath)
 }
 
 export async function readOptionalFile(filePath: string): Promise<Buffer | null> {
