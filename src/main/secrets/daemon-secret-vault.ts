@@ -23,6 +23,7 @@ import {
 } from '../orcad/credentials/orcad-secret-sealing'
 import { SecretOfferStore } from './secret-offer-store'
 import {
+  createWriteQueue,
   ensurePrivateDirectory,
   readOptionalFile,
   unlinkIfExists,
@@ -71,6 +72,7 @@ export class DaemonSecretVault {
   private readonly secretStore: SecretStore
   private readonly now: () => number
   private readonly offers: SecretOfferStore
+  private readonly runWrite = createWriteQueue()
 
   constructor(options: { vaultDir: string; secretStore: SecretStore; now?: () => number }) {
     this.vaultDir = resolve(options.vaultDir)
@@ -154,83 +156,92 @@ export class DaemonSecretVault {
     )
     const description = (input.description ?? '').trim().slice(0, 1000)
 
-    await this.sealAndWriteValue(name, input.value)
+    return this.runWrite(async () => {
+      await this.sealAndWriteValue(name, input.value)
 
-    const secrets = await this.readMetadataMap()
-    const existing = secrets[name]
-    const timestamp = this.now()
-    const metadata: SecretMetadata = {
-      name,
-      description: input.description === undefined && existing ? existing.description : description,
-      allowedHosts,
-      headerName,
-      headerScheme,
-      createdAt: existing?.createdAt ?? timestamp,
-      updatedAt: timestamp,
-      lastUsedAt: existing?.lastUsedAt ?? null,
-      useCount: existing?.useCount ?? 0
-    }
-    secrets[name] = metadata
-    await this.writeMetadataMap(secrets)
-    return { ...metadata, allowedHosts: [...metadata.allowedHosts] }
+      const secrets = await this.readMetadataMap()
+      const existing = secrets[name]
+      const timestamp = this.now()
+      const metadata: SecretMetadata = {
+        name,
+        description:
+          input.description === undefined && existing ? existing.description : description,
+        allowedHosts,
+        headerName,
+        headerScheme,
+        createdAt: existing?.createdAt ?? timestamp,
+        updatedAt: timestamp,
+        lastUsedAt: existing?.lastUsedAt ?? null,
+        useCount: existing?.useCount ?? 0
+      }
+      secrets[name] = metadata
+      await this.writeMetadataMap(secrets)
+      return { ...metadata, allowedHosts: [...metadata.allowedHosts] }
+    })
   }
 
   async updateMetadata(input: UpdateSecretMetadataInput): Promise<SecretMetadata> {
     const name = SecretNameSchema.parse(input.name)
-    const secrets = await this.readMetadataMap()
-    const existing = secrets[name]
-    if (!existing) {
-      throw new SecretNotFoundError(name)
-    }
-    const next: SecretMetadata = {
-      ...existing,
-      allowedHosts:
-        input.allowedHosts === undefined
-          ? [...existing.allowedHosts]
-          : AllowedHostsSchema.parse(input.allowedHosts),
-      description:
-        input.description === undefined
-          ? existing.description
-          : input.description.trim().slice(0, 1000),
-      headerName:
-        input.headerName === undefined
-          ? existing.headerName
-          : HeaderNameSchema.parse(input.headerName),
-      headerScheme:
-        input.headerScheme === undefined
-          ? existing.headerScheme
-          : HeaderSchemeSchema.parse(input.headerScheme),
-      updatedAt: this.now()
-    }
-    secrets[name] = next
-    await this.writeMetadataMap(secrets)
-    return { ...next, allowedHosts: [...next.allowedHosts] }
+    return this.runWrite(async () => {
+      const secrets = await this.readMetadataMap()
+      const existing = secrets[name]
+      if (!existing) {
+        throw new SecretNotFoundError(name)
+      }
+      const next: SecretMetadata = {
+        ...existing,
+        allowedHosts:
+          input.allowedHosts === undefined
+            ? [...existing.allowedHosts]
+            : AllowedHostsSchema.parse(input.allowedHosts),
+        description:
+          input.description === undefined
+            ? existing.description
+            : input.description.trim().slice(0, 1000),
+        headerName:
+          input.headerName === undefined
+            ? existing.headerName
+            : HeaderNameSchema.parse(input.headerName),
+        headerScheme:
+          input.headerScheme === undefined
+            ? existing.headerScheme
+            : HeaderSchemeSchema.parse(input.headerScheme),
+        updatedAt: this.now()
+      }
+      secrets[name] = next
+      await this.writeMetadataMap(secrets)
+      return { ...next, allowedHosts: [...next.allowedHosts] }
+    })
   }
 
   async rotateValue(name: string, value: string): Promise<SecretMetadata> {
     const validated = SecretNameSchema.parse(name)
-    const secrets = await this.readMetadataMap()
-    const existing = secrets[validated]
-    if (!existing) {
-      throw new SecretNotFoundError(validated)
-    }
-    await this.sealAndWriteValue(validated, value)
-    const next: SecretMetadata = { ...existing, updatedAt: this.now() }
-    secrets[validated] = next
-    await this.writeMetadataMap(secrets)
-    return { ...next, allowedHosts: [...next.allowedHosts] }
+    return this.runWrite(async () => {
+      const secrets = await this.readMetadataMap()
+      const existing = secrets[validated]
+      if (!existing) {
+        throw new SecretNotFoundError(validated)
+      }
+      await this.sealAndWriteValue(validated, value)
+      const next: SecretMetadata = { ...existing, updatedAt: this.now() }
+      secrets[validated] = next
+      await this.writeMetadataMap(secrets)
+      return { ...next, allowedHosts: [...next.allowedHosts] }
+    })
   }
 
   async remove(name: string): Promise<boolean> {
     const validated = SecretNameSchema.parse(name)
-    const secrets = await this.readMetadataMap()
-    const hadMetadata = validated in secrets
-    if (hadMetadata) {
-      delete secrets[validated]
-      await this.writeMetadataMap(secrets)
-    }
-    const hadFile = await unlinkIfExists(this.ciphertextPathFor(validated))
-    return hadMetadata || hadFile
+    return this.runWrite(async () => {
+      const secrets = await this.readMetadataMap()
+      const hadMetadata = validated in secrets
+      if (hadMetadata) {
+        delete secrets[validated]
+        await this.writeMetadataMap(secrets)
+      }
+      const hadFile = await unlinkIfExists(this.ciphertextPathFor(validated))
+      return hadMetadata || hadFile
+    })
   }
 
   recordOffer(offer: SecretOffer): Promise<SecretOfferRecord> {
@@ -264,12 +275,14 @@ export class DaemonSecretVault {
       metadata: { ...metadata, allowedHosts: [...metadata.allowedHosts] },
       value
     })
-    const latest = await this.readMetadataMap()
-    const current = latest[validated]
-    if (current) {
-      latest[validated] = { ...current, lastUsedAt: this.now(), useCount: current.useCount + 1 }
-      await this.writeMetadataMap(latest)
-    }
+    await this.runWrite(async () => {
+      const latest = await this.readMetadataMap()
+      const current = latest[validated]
+      if (current) {
+        latest[validated] = { ...current, lastUsedAt: this.now(), useCount: current.useCount + 1 }
+        await this.writeMetadataMap(latest)
+      }
+    })
     return result
   }
 
@@ -287,23 +300,22 @@ export class DaemonSecretVault {
   }
 }
 
-async function loadOrCreateVaultKey(keyDir: string): Promise<Buffer> {
-  const keyPath = join(keyDir, KEY_FILE)
-  const existing = await readOptionalFile(keyPath)
-  if (existing && existing.length === ORCAD_MASTER_KEY_BYTES) {
-    return existing
-  }
-  const key = randomBytes(ORCAD_MASTER_KEY_BYTES)
-  await writePrivateFileAtomic(keyPath, key)
-  return key
-}
-
 export async function createPreparedDaemonSecretVault(options: {
   vaultDir: string
   keyDir?: string
   userDataPath?: string
 }): Promise<DaemonSecretVault> {
-  const key = await loadOrCreateVaultKey(options.keyDir ?? options.vaultDir)
+  const keyPath = join(options.keyDir ?? options.vaultDir, KEY_FILE)
+  const existing = await readOptionalFile(keyPath)
+  if (existing && existing.length !== ORCAD_MASTER_KEY_BYTES) {
+    throw new Error(
+      `Vault key at "${keyPath}" has invalid length (${existing.length} bytes; expected ${ORCAD_MASTER_KEY_BYTES}). Refusing to overwrite it.`
+    )
+  }
+  const key = existing ?? randomBytes(ORCAD_MASTER_KEY_BYTES)
+  if (!existing) {
+    await writePrivateFileAtomic(keyPath, key)
+  }
   const secretStore: SecretStore = {
     isEncryptionAvailable: () => true,
     encryptString: (plainText) => sealOrcadSecret(key, plainText),

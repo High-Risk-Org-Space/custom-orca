@@ -10,6 +10,14 @@ import type { DaemonSecretVault } from './daemon-secret-vault'
 
 const DEFAULT_MAX_REDIRECTS = 5
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
+const REQUEST_BODY_HEADERS = new Set([
+  'content-type',
+  'content-length',
+  'content-encoding',
+  'content-language',
+  'content-location',
+  'transfer-encoding'
+])
 
 export type SecretHttpBrokerOptions = {
   fetchImpl?: typeof fetch
@@ -17,17 +25,16 @@ export type SecretHttpBrokerOptions = {
   maxRedirects?: number
 }
 
-function headersWithoutTarget(
+function headersWithoutNames(
   input: Record<string, string> | undefined,
-  headerName: string
+  excludedNames: ReadonlySet<string>
 ): Record<string, string> {
-  const target = headerName.toLowerCase()
   const out: Record<string, string> = {}
   if (!input) {
     return out
   }
   for (const [key, value] of Object.entries(input)) {
-    if (key.toLowerCase() === target) {
+    if (excludedNames.has(key.toLowerCase())) {
       continue
     }
     out[key] = value
@@ -57,7 +64,10 @@ export async function fetchWithSecret(
 
     let method = (request.method ?? 'GET').toUpperCase()
     let body = method === 'GET' || method === 'HEAD' ? undefined : request.body
-    const baseHeaders = headersWithoutTarget(request.headers, metadata.headerName)
+    let baseHeaders = headersWithoutNames(
+      request.headers,
+      new Set([metadata.headerName.toLowerCase()])
+    )
 
     try {
       let currentUrl = validateSecretTargetUrl(request.url, metadata.allowedHosts, {
@@ -77,6 +87,7 @@ export async function fetchWithSecret(
 
         const location = response.headers.get('location')
         if (REDIRECT_STATUSES.has(response.status) && location) {
+          await response.body?.cancel().catch(() => undefined)
           if (hop >= maxRedirects) {
             throw new Error(`Exceeded maximum redirects (${maxRedirects}).`)
           }
@@ -85,12 +96,13 @@ export async function fetchWithSecret(
           currentUrl = validateSecretTargetUrl(nextUrl.toString(), metadata.allowedHosts, {
             allowLoopbackHttp: options.allowLoopbackHttp
           })
-          if (
-            response.status === 303 ||
+          const downgradeToGet =
+            (response.status === 303 && method !== 'GET' && method !== 'HEAD') ||
             ((response.status === 301 || response.status === 302) && method === 'POST')
-          ) {
+          if (downgradeToGet) {
             method = 'GET'
             body = undefined
+            baseHeaders = headersWithoutNames(baseHeaders, REQUEST_BODY_HEADERS)
           }
           continue
         }

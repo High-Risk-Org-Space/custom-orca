@@ -8,7 +8,7 @@ import {
   type SecretOfferRecord,
   type SecretOfferStatus
 } from '../../shared/secrets/secret-vault-contract'
-import { readOptionalFile, writePrivateFileAtomic } from './secret-vault-files'
+import { createWriteQueue, readOptionalFile, writePrivateFileAtomic } from './secret-vault-files'
 
 const OFFERS_FILE = 'offers.json'
 
@@ -29,6 +29,7 @@ const OffersFileSchema = lazyZodSchema(() =>
 export class SecretOfferStore {
   private readonly offersPath: string
   private readonly now: () => number
+  private readonly runWrite = createWriteQueue()
 
   constructor(options: { vaultDir: string; now: () => number }) {
     this.offersPath = join(options.vaultDir, OFFERS_FILE)
@@ -50,19 +51,21 @@ export class SecretOfferStore {
 
   async record(offer: SecretOffer): Promise<SecretOfferRecord> {
     const validated = SecretOfferSchema.parse(offer)
-    const offers = await this.readOffersMap()
-    const existing = offers[validated.id]
-    if (existing) {
-      return existing
-    }
-    const record: SecretOfferRecord = {
-      ...validated,
-      status: 'pending',
-      resolvedAt: null
-    }
-    offers[validated.id] = record
-    await this.writeOffersMap(offers)
-    return record
+    return this.runWrite(async () => {
+      const offers = await this.readOffersMap()
+      const existing = offers[validated.id]
+      if (existing) {
+        return existing
+      }
+      const record: SecretOfferRecord = {
+        ...validated,
+        status: 'pending',
+        resolvedAt: null
+      }
+      offers[validated.id] = record
+      await this.writeOffersMap(offers)
+      return record
+    })
   }
 
   async status(offerId: string): Promise<SecretOfferStatus | null> {
@@ -70,22 +73,24 @@ export class SecretOfferStore {
     return offers[offerId]?.status ?? null
   }
 
-  async resolve(
+  resolve(
     offerId: string,
     status: Exclude<SecretOfferStatus, 'pending'>
   ): Promise<SecretOfferRecord | null> {
-    const offers = await this.readOffersMap()
-    const existing = offers[offerId]
-    if (!existing) {
-      return null
-    }
-    const next: SecretOfferRecord = {
-      ...existing,
-      status,
-      resolvedAt: this.now()
-    }
-    offers[offerId] = next
-    await this.writeOffersMap(offers)
-    return next
+    return this.runWrite(async () => {
+      const offers = await this.readOffersMap()
+      const existing = offers[offerId]
+      if (!existing) {
+        return null
+      }
+      const next: SecretOfferRecord = {
+        ...existing,
+        status,
+        resolvedAt: this.now()
+      }
+      offers[offerId] = next
+      await this.writeOffersMap(offers)
+      return next
+    })
   }
 }
