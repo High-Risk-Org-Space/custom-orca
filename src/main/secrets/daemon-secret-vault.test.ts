@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -13,7 +13,7 @@ import {
 } from '../../shared/secrets/secret-vault-contract'
 import type { SecretStore } from '../../shared/secure-storage/secret-store'
 import { openOrcadSecret, sealOrcadSecret } from '../orcad/credentials/orcad-secret-sealing'
-import { DaemonSecretVault } from './daemon-secret-vault'
+import { createPreparedDaemonSecretVault, DaemonSecretVault } from './daemon-secret-vault'
 import { fetchWithSecret } from './secret-http-broker'
 import { writePrivateFileAtomic } from './secret-vault-files'
 
@@ -362,5 +362,152 @@ describe('DaemonSecretVault & secret-http-broker', () => {
 
     await expect(writePrivateFileAtomic(targetDir, 'secret-payload')).rejects.toThrow()
     expect(readdirSync(dir)).toEqual(['existing-dir'])
+  })
+
+  it('serializes concurrent metadata and offer updates without losing writes', async () => {
+    const vaultDir = makeTempDir()
+    const vault = new DaemonSecretVault({
+      vaultDir,
+      secretStore: makeTestSecretStore(randomBytes(32)),
+      now: () => 1_700_000_010_000
+    })
+
+    await Promise.all([
+      vault.set({ name: 'alpha', value: 'val-alpha', allowedHosts: ['alpha.example'] }),
+      vault.set({ name: 'beta', value: 'val-beta', allowedHosts: ['beta.example'] }),
+      vault.set({ name: 'gamma', value: 'val-gamma', allowedHosts: ['gamma.example'] })
+    ])
+    expect((await vault.list()).map((entry) => entry.name)).toEqual(['alpha', 'beta', 'gamma'])
+
+    await Promise.all([
+      vault.withSecretValue('alpha', async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        return 'ok-1'
+      }),
+      vault.withSecretValue('alpha', async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        return 'ok-2'
+      }),
+      vault.withSecretValue('alpha', async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        return 'ok-3'
+      })
+    ])
+    expect((await vault.getMetadata('alpha'))?.useCount).toBe(3)
+
+    await Promise.all([
+      vault.recordOffer({
+        id: 'offer-1',
+        name: 'alpha',
+        description: 'first',
+        allowedHosts: ['alpha.example'],
+        headerName: 'Authorization',
+        headerScheme: 'Bearer',
+        createdAt: 1_700_000_010_000
+      }),
+      vault.recordOffer({
+        id: 'offer-2',
+        name: 'beta',
+        description: 'second',
+        allowedHosts: ['beta.example'],
+        headerName: 'Authorization',
+        headerScheme: 'Bearer',
+        createdAt: 1_700_000_010_000
+      })
+    ])
+    expect(await vault.getOfferStatus('offer-1')).toBe('pending')
+    expect(await vault.getOfferStatus('offer-2')).toBe('pending')
+  })
+
+  it('refuses to overwrite a corrupted vault key file', async () => {
+    const vaultDir = makeTempDir()
+    const keyPath = join(vaultDir, 'vault.key')
+    const corrupted = Buffer.from('corrupt-short-key')
+    writeFileSync(keyPath, corrupted)
+
+    await expect(createPreparedDaemonSecretVault({ vaultDir })).rejects.toThrow(/invalid length/i)
+    expect(readFileSync(keyPath)).toEqual(corrupted)
+  })
+
+  it('strips body headers on redirect downgrade to GET, keeps HEAD on 303, and cancels redirect bodies', async () => {
+    const vault = new DaemonSecretVault({
+      vaultDir: makeTempDir(),
+      secretStore: makeTestSecretStore(randomBytes(32))
+    })
+    await vault.set({
+      name: 'redirect-headers-api',
+      value: 'tok_redirect_headers',
+      allowedHosts: ['api.allowed.example']
+    })
+
+    const calls: { method: string; headers: Headers; body: unknown }[] = []
+    let canceled = 0
+    const redirectFetch: typeof fetch = async (_input, init) => {
+      calls.push({
+        method: init?.method ?? 'GET',
+        headers: new Headers(init?.headers),
+        body: init?.body
+      })
+      if (calls.length === 1) {
+        const stream = new ReadableStream({
+          cancel() {
+            canceled += 1
+          }
+        })
+        return new Response(stream, {
+          status: 302,
+          headers: { location: 'https://api.allowed.example/final' }
+        })
+      }
+      return new Response('ok', { status: 200 })
+    }
+
+    const res = await fetchWithSecret(
+      vault,
+      {
+        name: 'redirect-headers-api',
+        url: 'https://api.allowed.example/start',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': '17',
+          'Content-Encoding': 'identity',
+          'X-Trace': 'keep-me'
+        },
+        body: '{"hello":"world"}'
+      },
+      { fetchImpl: redirectFetch }
+    )
+    expect(res.status).toBe(200)
+    expect(canceled).toBe(1)
+    expect(calls[1].method).toBe('GET')
+    expect(calls[1].body).toBeUndefined()
+    expect(calls[1].headers.get('content-type')).toBeNull()
+    expect(calls[1].headers.get('content-length')).toBeNull()
+    expect(calls[1].headers.get('content-encoding')).toBeNull()
+    expect(calls[1].headers.get('x-trace')).toBe('keep-me')
+    expect(calls[1].headers.get('authorization')).toBe('Bearer tok_redirect_headers')
+
+    const headMethods: string[] = []
+    const headRedirectFetch: typeof fetch = async (_input, init) => {
+      headMethods.push(init?.method ?? 'GET')
+      if (headMethods.length === 1) {
+        return new Response(null, {
+          status: 303,
+          headers: { location: 'https://api.allowed.example/head-final' }
+        })
+      }
+      return new Response(null, { status: 200 })
+    }
+    await fetchWithSecret(
+      vault,
+      {
+        name: 'redirect-headers-api',
+        url: 'https://api.allowed.example/head-start',
+        method: 'HEAD'
+      },
+      { fetchImpl: headRedirectFetch }
+    )
+    expect(headMethods).toEqual(['HEAD', 'HEAD'])
   })
 })
