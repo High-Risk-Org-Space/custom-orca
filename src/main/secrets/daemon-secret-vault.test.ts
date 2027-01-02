@@ -379,20 +379,26 @@ describe('DaemonSecretVault & secret-http-broker', () => {
     ])
     expect((await vault.list()).map((entry) => entry.name)).toEqual(['alpha', 'beta', 'gamma'])
 
-    await Promise.all([
-      vault.withSecretValue('alpha', async () => {
-        await new Promise((resolve) => setTimeout(resolve, 10))
-        return 'ok-1'
-      }),
-      vault.withSecretValue('alpha', async () => {
-        await new Promise((resolve) => setTimeout(resolve, 10))
-        return 'ok-2'
-      }),
-      vault.withSecretValue('alpha', async () => {
-        await new Promise((resolve) => setTimeout(resolve, 10))
-        return 'ok-3'
-      })
+    let inFlight = 0
+    let release!: () => void
+    const allEntered = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const holdUntilAllEntered = async (label: string) => {
+      inFlight += 1
+      if (inFlight === 3) {
+        release()
+      }
+      await allEntered
+      return label
+    }
+
+    const results = await Promise.all([
+      vault.withSecretValue('alpha', () => holdUntilAllEntered('ok-1')),
+      vault.withSecretValue('alpha', () => holdUntilAllEntered('ok-2')),
+      vault.withSecretValue('alpha', () => holdUntilAllEntered('ok-3'))
     ])
+    expect(results).toEqual(['ok-1', 'ok-2', 'ok-3'])
     expect((await vault.getMetadata('alpha'))?.useCount).toBe(3)
 
     await Promise.all([
