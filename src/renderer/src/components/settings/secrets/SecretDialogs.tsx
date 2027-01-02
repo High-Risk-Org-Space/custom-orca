@@ -173,16 +173,15 @@ export function AddSecretDialog({
     setSubmitting(false)
   }
 
+  const handleOpenChange = (next: boolean): void => {
+    if (!next) {
+      reset()
+    }
+    onOpenChange(next)
+  }
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) {
-          reset()
-        }
-        onOpenChange(next)
-      }}
-    >
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent surface="security">
         <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
           <DialogHeader>
@@ -235,7 +234,7 @@ export function AddSecretDialog({
             {error ? <p className="text-xs text-destructive">{error}</p> : null}
           </div>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)}>
               {t('settings.secrets.actions.cancel', 'Cancel')}
             </Button>
             <Button type="submit" disabled={submitting}>

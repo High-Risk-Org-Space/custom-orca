@@ -435,6 +435,58 @@ describe('DaemonSecretVault & secret-http-broker', () => {
     expect(readFileSync(keyPath)).toEqual(corrupted)
   })
 
+  it('converges concurrent createPreparedDaemonSecretVault calls on a single key file', async () => {
+    const vaultDir = makeTempDir()
+    const [vaultA, vaultB] = await Promise.all([
+      createPreparedDaemonSecretVault({ vaultDir }),
+      createPreparedDaemonSecretVault({ vaultDir })
+    ])
+
+    await vaultA.set({
+      name: 'shared-key-test',
+      value: 'tok_converged_key',
+      allowedHosts: ['api.example.com']
+    })
+    const opened = await vaultB.withSecretValue('shared-key-test', async ({ value }) => value)
+    expect(opened).toBe('tok_converged_key')
+    expect(readdirSync(vaultDir).sort()).toEqual(['ciphertexts', 'metadata.json', 'vault.key'])
+  })
+
+  it('does not overwrite ciphertext or create orphans when metadata.json is corrupt on set', async () => {
+    const vaultDir = makeTempDir()
+    const vault = new DaemonSecretVault({
+      vaultDir,
+      secretStore: makeTestSecretStore(randomBytes(32))
+    })
+    await vault.set({
+      name: 'existing',
+      value: 'original-value',
+      allowedHosts: ['api.example.com']
+    })
+    const cipherPath = join(vaultDir, 'ciphertexts', 'existing.enc')
+    const originalCipher = readFileSync(cipherPath)
+
+    writeFileSync(join(vaultDir, 'metadata.json'), '{not-valid-json')
+
+    await expect(
+      vault.set({
+        name: 'existing',
+        value: 'replacement-value',
+        allowedHosts: ['api.example.com']
+      })
+    ).rejects.toThrow()
+    expect(readFileSync(cipherPath)).toEqual(originalCipher)
+
+    await expect(
+      vault.set({
+        name: 'orphan-candidate',
+        value: 'should-not-write',
+        allowedHosts: ['api.example.com']
+      })
+    ).rejects.toThrow()
+    expect(readdirSync(join(vaultDir, 'ciphertexts'))).toEqual(['existing.enc'])
+  })
+
   it('strips body headers on redirect downgrade to GET, keeps HEAD on 303, and cancels redirect bodies', async () => {
     const vault = new DaemonSecretVault({
       vaultDir: makeTempDir(),
