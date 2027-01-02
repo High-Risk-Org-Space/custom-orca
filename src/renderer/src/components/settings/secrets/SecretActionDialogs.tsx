@@ -147,8 +147,15 @@ export function DeleteSecretDialog({
     setSubmitting(false)
   }
 
+  const handleOpenChange = (next: boolean): void => {
+    if (!next) {
+      setError(null)
+      onClose()
+    }
+  }
+
   return (
-    <Dialog open={secret !== null} onOpenChange={(next) => (!next ? onClose() : undefined)}>
+    <Dialog open={secret !== null} onOpenChange={handleOpenChange}>
       <DialogContent surface="security">
         <DialogHeader>
           <DialogTitle>{t('settings.secrets.delete.title', 'Delete secret')}</DialogTitle>
@@ -162,7 +169,7 @@ export function DeleteSecretDialog({
         </DialogHeader>
         {error ? <p className="text-xs text-destructive">{error}</p> : null}
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)}>
             {t('settings.secrets.actions.cancel', 'Cancel')}
           </Button>
           <Button

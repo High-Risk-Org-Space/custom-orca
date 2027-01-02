@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto'
 import { join, resolve, sep } from 'node:path'
 import * as z from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
@@ -26,6 +25,7 @@ import {
   createWriteQueue,
   ensurePrivateDirectory,
   readOptionalFile,
+  readOrCreateVaultKey,
   unlinkIfExists,
   writePrivateFileAtomic
 } from './secret-vault-files'
@@ -157,9 +157,8 @@ export class DaemonSecretVault {
     const description = (input.description ?? '').trim().slice(0, 1000)
 
     return this.runWrite(async () => {
-      await this.sealAndWriteValue(name, input.value)
-
       const secrets = await this.readMetadataMap()
+      await this.sealAndWriteValue(name, input.value)
       const existing = secrets[name]
       const timestamp = this.now()
       const metadata: SecretMetadata = {
@@ -306,16 +305,7 @@ export async function createPreparedDaemonSecretVault(options: {
   userDataPath?: string
 }): Promise<DaemonSecretVault> {
   const keyPath = join(options.keyDir ?? options.vaultDir, KEY_FILE)
-  const existing = await readOptionalFile(keyPath)
-  if (existing && existing.length !== ORCAD_MASTER_KEY_BYTES) {
-    throw new Error(
-      `Vault key at "${keyPath}" has invalid length (${existing.length} bytes; expected ${ORCAD_MASTER_KEY_BYTES}). Refusing to overwrite it.`
-    )
-  }
-  const key = existing ?? randomBytes(ORCAD_MASTER_KEY_BYTES)
-  if (!existing) {
-    await writePrivateFileAtomic(keyPath, key)
-  }
+  const key = await readOrCreateVaultKey(keyPath, ORCAD_MASTER_KEY_BYTES)
   const secretStore: SecretStore = {
     isEncryptionAvailable: () => true,
     encryptString: (plainText) => sealOrcadSecret(key, plainText),
